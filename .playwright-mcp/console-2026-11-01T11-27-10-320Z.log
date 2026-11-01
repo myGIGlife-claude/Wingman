@@ -1,0 +1,7 @@
+[      15ms] Error: Page crashed and was reset to about:blank.
+    at _Tab.logErrorMessage (/home/ai_world/.npm/_npx/9833c18b2d85bc59/node_modules/playwright-core/lib/coreBundle.js:66471:62)
+    at Context.ensureTab (/home/ai_world/.npm/_npx/9833c18b2d85bc59/node_modules/playwright-core/lib/coreBundle.js:66862:28)
+    at async Object.handle (/home/ai_world/.npm/_npx/9833c18b2d85bc59/node_modules/playwright-core/lib/coreBundle.js:68617:22)
+    at async BrowserBackend.callTool (/home/ai_world/.npm/_npx/9833c18b2d85bc59/node_modules/playwright-core/lib/coreBundle.js:67582:11)
+    at async /home/ai_world/.npm/_npx/9833c18b2d85bc59/node_modules/playwright-core/lib/coreBundle.js:73913:26
+    at async wrappedHandler (/home/ai_world/.npm/_npx/9833c18b2d85bc59/node_modules/playwright-core/lib/utilsBundle.js:81550:24)

@@ -15,6 +15,8 @@ import java.security.MessageDigest
 // Updates come from our own server, only to signed-in users. The app checks, shows "Update available", downloads, and hands the file to Android's installer.
 // Android always asks you to tap Install, and the new APK must be signed with the same release key as the installed one.
 object Update {
+    // Why the last download failed, in words for the player.
+    @Volatile var lastFailure = ""
     class Info(val code: Int, val name: String, val size: Long, val sha: String, val notes: String)
 
     // Blocking. Returns the newer release, or null when you are up to date, signed out, or offline.
@@ -30,21 +32,22 @@ object Update {
     // Blocking. Saves the APK in the app's cache, checks its fingerprint, and returns the file (null if anything is off).
     fun download(c: Context, i: Info, progress: (Int) -> Unit): File? {
         val base = Prefs.url(c).trimEnd('/'); val key = Prefs.get(c, "secret")
-        if (base.isEmpty() || key.isEmpty()) return null
+        lastFailure = ""
+        if (base.isEmpty() || key.isEmpty()) { lastFailure = "Sign in first, then try again."; return null }
         return try {
             val dir = File(c.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
             val out = File(dir, "wingman-${i.code}.apk")
             val h = URL("$base/update/apk").openConnection() as HttpURLConnection
             h.setRequestProperty("X-Wingman-Key", key); h.connectTimeout = 15000; h.readTimeout = 60000
-            if (h.responseCode != 200) return null
+            if (h.responseCode != 200) { lastFailure = "Download failed (server error ${h.responseCode}). Try again."; return null }
             val md = MessageDigest.getInstance("SHA-256"); var got = 0L; val total = if (i.size > 0) i.size else h.contentLengthLong
             h.inputStream.use { ins -> out.outputStream().use { os ->
                 val buf = ByteArray(32768)
                 while (true) { val n = ins.read(buf); if (n < 0) break; os.write(buf, 0, n); md.update(buf, 0, n); got += n; if (total > 0) progress((got * 100 / total).toInt()) }
             } }
             val sha = md.digest().joinToString("") { "%02x".format(it) }
-            if (i.sha.isNotEmpty() && !sha.equals(i.sha, true)) { out.delete(); null } else out
-        } catch (e: Exception) { null }
+            if (i.sha.isNotEmpty() && !sha.equals(i.sha, true)) { out.delete(); lastFailure = "The download did not match its checksum. Try again."; null } else out
+        } catch (e: Exception) { lastFailure = "Download failed. Check your connection and try again."; null }
     }
 
     // Opens the system installer. If installs from this app are not allowed yet, opens that setting first (once).

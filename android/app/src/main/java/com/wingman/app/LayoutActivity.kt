@@ -34,7 +34,7 @@ class LayoutActivity : Activity() {
         text = t; setTextColor(c); textSize = size; typeface = if (bold) Typeface.create(Typeface.MONOSPACE, Typeface.BOLD) else Typeface.MONOSPACE
     }
 
-    private fun group(name: String) = col.addView(txt(name, DIM, 12f, true).apply { letterSpacing = 0.1f; setPadding(0, dp(20), 0, dp(6)) })
+    private fun group(name: String) = col.addView(txt(name, DIM, 13f, true).apply { letterSpacing = 0.1f; setPadding(0, dp(20), 0, dp(6)) })
 
     private fun row(label: String, enabled: Boolean, onToggle: (Boolean) -> Unit, up: (() -> Unit)? = null, down: (() -> Unit)? = null, note: String = ""): LinearLayout {
         val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setBackgroundResource(R.drawable.card_bg); setPadding(dp(14), dp(10), dp(10), dp(10)) }
@@ -43,12 +43,11 @@ class LayoutActivity : Activity() {
         names.addView(txt(label, if (enabled) PAPER else DIM, 14f))
         if (note.isNotEmpty()) names.addView(txt(note, AMBER, 11f))
         r.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
-        fun arrow(s: String, f: () -> Unit) = Button(this).apply {
-            text = s; setTextColor(PAPER); textSize = 14f; setBackgroundResource(R.drawable.btn_ghost); minWidth = 0; minimumWidth = 0
-            setPadding(0, 0, 0, 0); setOnClickListener { f() }
-        }.also { r.addView(it, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(6) }) }
-        up?.let { arrow("▲", it) }; down?.let { arrow("▼", it) }
-        r.addView(Ui.pill(this, enabled) { onToggle(it) })
+        fun arrow(icon: Int, desc: String, f: () -> Unit) = ImageButton(this).apply {
+            setImageResource(icon); contentDescription = desc; setBackgroundResource(R.drawable.btn_ghost); setOnClickListener { f() }
+        }.also { r.addView(it, LinearLayout.LayoutParams(dp(48), dp(48)).apply { rightMargin = dp(6) }) }
+        up?.let { arrow(R.drawable.ic_arrow_up, "Move $label up", it) }; down?.let { arrow(R.drawable.ic_arrow_down, "Move $label down", it) }
+        r.addView(Ui.pill(this, enabled) { onToggle(it) }.also { it.label = label })
         return r
     }
 

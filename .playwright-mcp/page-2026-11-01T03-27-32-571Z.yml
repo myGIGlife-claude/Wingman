@@ -1,0 +1,339 @@
+- generic [active] [ref=e1]:
+  - link "Skip to content" [ref=e2] [cursor=pointer]:
+    - /url: "#main"
+  - banner [ref=e3]:
+    - generic [ref=e4]:
+      - link "Wingman" [ref=e5] [cursor=pointer]:
+        - /url: /
+      - link "Join the Android test" [ref=e6] [cursor=pointer]:
+        - /url: "#join"
+  - generic [aria-hidden] [ref=e7]:
+    - strong [ref=e8]: Wingman news
+    - generic [ref=e10]:
+      - generic [ref=e11]: Ready to fly to Japan. You have 1 hour 12 minutes to leave.|
+      - generic [ref=e12]: Your item is back in stock. You can buy up to 29.|
+      - generic [ref=e13]: Leave Japan within 5 minutes to make it back for your OC.|
+      - generic [ref=e14]: Your chain is at 23,929 and breaks in 90 seconds.|
+      - generic [ref=e15]: An NPC attack starts in 10 minutes.|
+      - generic [ref=e16]: Your medical cooldown ends in under 6 hours.|
+      - generic [ref=e17]: Your OC is ready. Stay in Torn.|
+      - generic [ref=e18]: You earned a new medal.|
+      - generic [ref=e19]: Ready to fly to Japan. You have 1 hour 12 minutes to leave.|
+      - generic [ref=e20]: Your item is back in stock. You can buy up to 29.|
+      - generic [ref=e21]: Leave Japan within 5 minutes to make it back for your OC.|
+      - generic [ref=e22]: Your chain is at 23,929 and breaks in 90 seconds.|
+      - generic [ref=e23]: An NPC attack starts in 10 minutes.|
+      - generic [ref=e24]: Your medical cooldown ends in under 6 hours.|
+      - generic [ref=e25]: Your OC is ready. Stay in Torn.|
+      - generic [ref=e26]: You earned a new medal.|
+  - generic [ref=e27]:
+    - complementary "Site menu" [ref=e28]:
+      - generic [ref=e29]:
+        - heading "Areas" [level=2] [ref=e30]
+        - navigation "Areas" [ref=e31]:
+          - list [ref=e32]:
+            - listitem [ref=e33]:
+              - link "Home" [ref=e34] [cursor=pointer]:
+                - /url: "#top"
+            - listitem [ref=e37]:
+              - link "What it tracks" [ref=e38] [cursor=pointer]:
+                - /url: "#tracks"
+            - listitem [ref=e41]:
+              - link "Widgets" [ref=e42] [cursor=pointer]:
+                - /url: "#widgets"
+            - listitem [ref=e45]:
+              - link "How it works" [ref=e46] [cursor=pointer]:
+                - /url: "#how"
+            - listitem [ref=e49]:
+              - link "Join the test" [ref=e50] [cursor=pointer]:
+                - /url: "#join"
+            - listitem [ref=e53]:
+              - link "Questions" [ref=e54] [cursor=pointer]:
+                - /url: "#faq"
+    - main [ref=e57]:
+      - generic [ref=e58]:
+        - heading "Wingman, a companion for Torn Android test" [level=1] [ref=e59]:
+          - text: Wingman, a companion for Torn
+          - generic [ref=e60]: Android test
+        - generic [ref=e62]:
+          - generic [ref=e63]:
+            - paragraph [ref=e64]: "Wingman keeps an eye on your Torn account and tells you the next thing to do: when to fly, when your item restocks, when your chain is about to break, when your organized crime (OC) is ready. It runs as widgets on your Android home screen and sends notifications."
+            - paragraph [ref=e65]: It only reads your data. You press every button in Torn yourself.
+            - generic [ref=e66]:
+              - link "Join the Android test" [ref=e67] [cursor=pointer]:
+                - /url: "#join"
+              - link "See what it tracks" [ref=e68] [cursor=pointer]:
+                - /url: "#tracks"
+            - paragraph [ref=e72]: Everything on this page is sample data. The widget on the right follows a trip the way the app shows it. Pick a stage, or let it play.
+          - generic [ref=e73]:
+            - 'img "A Wingman widget stepping through a trip: at home, flying out, in Japan, back home, OC ready" [ref=e74]':
+              - generic [ref=e75]:
+                - generic [ref=e76]: 3:27 AM
+                - generic [ref=e77]: Wingman
+              - generic [ref=e78]:
+                - generic [ref=e79]:
+                  - generic [ref=e80]: At home
+                  - generic [ref=e81]: sample data
+                - generic [ref=e82]:
+                  - generic [ref=e83]: OC READY IN
+                  - generic [ref=e84]: 2:41:07
+                  - generic [ref=e85]: Burglary OC
+                - generic [ref=e86]:
+                  - generic [ref=e87]: FLY WITHIN
+                  - generic [ref=e88]: 1:12:00
+                  - generic [ref=e89]: Japan · 3h 10m each way
+                - generic [ref=e90]:
+                  - generic [ref=e91]: FLY
+                  - generic [ref=e92]: GYM
+                  - generic [ref=e93]: CRIMES
+            - list "Pick a stage of the trip" [ref=e94]:
+              - listitem [ref=e95]:
+                - button "At home" [ref=e96] [cursor=pointer]
+              - listitem [ref=e97]:
+                - button "Flying out" [ref=e98] [cursor=pointer]
+              - listitem [ref=e99]:
+                - button "In Japan" [ref=e100] [cursor=pointer]
+              - listitem [ref=e101]:
+                - button "Back home" [ref=e102] [cursor=pointer]
+              - listitem [ref=e103]:
+                - button "OC ready" [ref=e104] [cursor=pointer]
+      - generic [ref=e105]:
+        - heading "What Wingman tracks every part can be turned off" [level=2] [ref=e106]:
+          - text: What Wingman tracks
+          - generic [ref=e107]: every part can be turned off
+        - paragraph [ref=e112]: Most of this comes from your own Torn account through the official API. Shop stock comes from YATA and NPC attack times from Loot Rangers.
+        - table [ref=e113]:
+          - rowgroup [ref=e114]:
+            - row [ref=e115]:
+              - cell "Travel and restocks" [ref=e116]
+              - cell [ref=e117]:
+                - list [ref=e118]:
+                  - listitem [ref=e119]: Whether a trip fits before your OC, and how long you have to leave.
+                  - listitem [ref=e120]: The Fly button greys out once the round trip no longer fits before your OC. Tapping it then shows a warning instead of opening the travel page. You can still fly from Torn itself.
+                  - listitem [ref=e121]: Your item's stock and price at your destination, and how many you can afford.
+                  - listitem [ref=e122]: The next restock, estimated from how often the item has restocked before.
+                  - listitem [ref=e123]: Notifications for ready to fly, landed, back in stock, leave soon, leave now, and staying abroad too long.
+            - row [ref=e124]:
+              - cell "OC and status" [ref=e125]
+              - cell [ref=e126]:
+                - list [ref=e127]:
+                  - listitem [ref=e128]: A countdown to your OC that turns yellow, then red, as it gets closer.
+                  - listitem [ref=e129]: Hospital and jail timers.
+                  - listitem [ref=e130]: Your cash, and your next step.
+            - row [ref=e131]:
+              - cell "Chains" [ref=e132]
+              - cell [ref=e133]:
+                - list [ref=e134]:
+                  - listitem [ref=e135]: Chain count and the time left before it breaks.
+                  - listitem [ref=e136]: Your own hits and respect in the running chain, counted from your attack log.
+                  - listitem [ref=e137]: Your rank in the last finished chain, from your faction's chain report.
+                  - listitem [ref=e138]: A notification when the chain is about to break.
+                - paragraph [ref=e139]: Needs faction access on your API key.
+            - row [ref=e140]:
+              - cell "Targets" [ref=e141]
+              - cell [ref=e142]:
+                - list [ref=e143]:
+                  - listitem [ref=e144]: Takes players from your in-game Targets list and keeps the ones who are offline long enough and not in hospital or traveling.
+                  - listitem [ref=e145]: Estimates their stats from the fair fights you have actually had. FF is fair fight, so a higher number means a harder target. The "≥" figure is the least total stats they could have. It is never a made-up exact number.
+                  - listitem [ref=e146]: Add your own FF Scouter key to see many more targets, each with a difficulty rating.
+            - row [ref=e147]:
+              - cell "Bars and cooldowns" [ref=e148]
+              - cell [ref=e149]:
+                - list [ref=e150]:
+                  - listitem [ref=e151]: Energy, nerve and health.
+                  - listitem [ref=e152]: Drug, booster and medical cooldowns, and a warning when one drops under 6 hours.
+                  - listitem [ref=e153]: Xanax cooldown, plus your addiction penalty, how many you have taken and how many overdoses.
+            - row [ref=e154]:
+              - cell "NPC attacks" [ref=e155]
+              - cell [ref=e156]:
+                - paragraph [ref=e157]: Scheduled times come from Loot Rangers and can change. Get a notification 10 minutes before and when the attack goes live, with who to hit first.
+            - row [ref=e158]:
+              - cell "Medals and honors" [ref=e159]
+              - cell [ref=e160]:
+                - paragraph [ref=e161]: A notification when you earn a new one.
+            - row [ref=e162]:
+              - cell "Notifications" [ref=e163]
+              - cell [ref=e164]:
+                - paragraph [ref=e165]: Each of the 25 alert types has its own switch. The busy ones, like full bars, start off.
+      - generic [ref=e166]:
+        - heading "A few of the tiles sample data" [level=2] [ref=e167]:
+          - text: A few of the tiles
+          - generic [ref=e168]: sample data
+        - generic [ref=e169]:
+          - generic [ref=e170]:
+            - generic [ref=e171]:
+              - generic [ref=e172]: Fly within
+              - generic [ref=e173]: 1h 12m
+              - generic [ref=e174]: Japan · 3h 10m each way
+            - generic [ref=e175]:
+              - generic [ref=e176]: Buy max
+              - generic [ref=e177]: "29"
+              - generic [ref=e178]: cash $24.1m
+            - generic [ref=e179]:
+              - generic [ref=e180]: OC ready in
+              - generic [ref=e181]: 2h 41m
+              - generic [ref=e182]: Changes color as your OC gets closer
+            - generic [ref=e183]:
+              - generic [ref=e184]: Chain 23,929/25,000
+              - generic [ref=e185]: 01:30
+              - generic [ref=e186]: until it breaks
+            - generic [ref=e187]:
+              - generic [ref=e188]: My chain hits
+              - generic [ref=e189]: "70"
+              - generic [ref=e190]: chain at 23,929
+            - generic [ref=e191]:
+              - generic [ref=e192]: Last chain rank
+              - generic [ref=e193]: "#4"
+              - generic [ref=e194]: "of 98 · you: 40 hits · 120.5 resp"
+            - generic [ref=e195]:
+              - generic [ref=e196]: NPC attack in
+              - generic [ref=e197]: 02:14:09
+              - generic [ref=e198]: Fernando, Tiny, Duke
+            - generic [ref=e199]:
+              - generic [ref=e200]: Energy
+              - generic [ref=e201]: 120/150
+              - generic [ref=e202]: full at 7:42 PM
+          - img "Sample target list with fair fight and stat estimates" [ref=e203]:
+            - generic [ref=e204]:
+              - generic [ref=e205]: Marcus_77 · Lv 41 · offline 3h
+              - generic [ref=e206]: FF 1.4
+              - generic [ref=e207]: ≥3k
+            - generic [ref=e208]:
+              - generic [ref=e209]: NightOwl · Lv 55 · offline 6h
+              - generic [ref=e210]: FF 1.9
+              - generic [ref=e211]: ≥140k
+            - generic [ref=e212]:
+              - generic [ref=e213]: Vex · Lv 62 · offline 11h
+              - generic [ref=e214]: FF 2.3
+              - generic [ref=e215]: ≥1.2m
+      - generic [ref=e216]:
+        - heading "Widgets eight of them" [level=2] [ref=e217]:
+          - text: Widgets
+          - generic [ref=e218]: eight of them
+        - table [ref=e219]:
+          - rowgroup [ref=e220]:
+            - row [ref=e221]:
+              - cell "Single" [ref=e222]
+              - 'cell "One thing, big. Pick from more than 20: location, trip, stock, bars, cooldowns, chain hits, NPC attack and more." [ref=e223]'
+            - row [ref=e224]:
+              - cell "Dashboard" [ref=e225]
+              - cell "Your own mix of live tiles and buttons, in the order you choose." [ref=e226]
+            - row [ref=e227]:
+              - cell "Status" [ref=e228]
+              - cell "The all-in-one view of your trip and your OC." [ref=e229]
+            - row [ref=e230]:
+              - cell "OC" [ref=e231]
+              - cell "Your organized crime countdown on its own." [ref=e232]
+            - row [ref=e233]:
+              - cell "Trip" [ref=e234]
+              - cell "Your flight at a glance." [ref=e235]
+            - row [ref=e236]:
+              - cell "Stock" [ref=e237]
+              - cell "Your item's shelf at your destination." [ref=e238]
+            - row [ref=e239]:
+              - cell "Targets" [ref=e240]
+              - cell "A scrolling list you can tap through to the attack page. It switches to a compact layout on narrow screens, like a foldable's cover display." [ref=e241]
+            - row [ref=e242]:
+              - cell "Actions" [ref=e243]
+              - cell "Buttons that open the right Torn page. Add four of your own." [ref=e244]
+      - generic [ref=e245]:
+        - heading "Dashboard builder try it" [level=2] [ref=e246]:
+          - text: Dashboard builder
+          - generic [ref=e247]: try it
+        - paragraph [ref=e249]: The builder has a tab for each part of the game, so you only switch on what you play.
+        - generic [ref=e250]:
+          - tablist [ref=e251]:
+            - tab "LAYOUT" [ref=e252] [cursor=pointer]
+            - tab "TRAVEL 2" [selected] [ref=e253] [cursor=pointer]
+            - tab "BARS 2" [ref=e254] [cursor=pointer]
+            - tab "COOLDOWNS 1" [ref=e255] [cursor=pointer]
+            - tab "OC 1" [ref=e256] [cursor=pointer]
+            - tab "FACTION 1" [ref=e257] [cursor=pointer]
+            - tab "LOOT 1" [ref=e258] [cursor=pointer]
+            - tab "STATUS 1" [ref=e259] [cursor=pointer]
+            - tab "SHORTCUTS 2" [ref=e260] [cursor=pointer]
+          - tabpanel [ref=e261]:
+            - generic [ref=e262]:
+              - generic [ref=e263]: Location and ETA
+              - button "ON" [pressed] [ref=e264] [cursor=pointer]
+            - generic [ref=e265]:
+              - generic [ref=e266]: Trip
+              - button "ON" [pressed] [ref=e267] [cursor=pointer]
+            - generic [ref=e268]:
+              - generic [ref=e269]: Stock of your item
+              - button "OFF" [ref=e270] [cursor=pointer]
+            - generic [ref=e271]:
+              - generic [ref=e272]: Buy max
+              - button "OFF" [ref=e273] [cursor=pointer]
+      - generic [ref=e274]:
+        - heading "How Wingman works" [level=2] [ref=e275]
+        - table [ref=e276]:
+          - rowgroup [ref=e277]:
+            - row [ref=e278]:
+              - cell "You press everything" [ref=e279]
+              - cell "Wingman only reads your data. It never clicks, attacks or buys for you. Every button opens a Torn page, and you do the real action." [ref=e280]
+            - row [ref=e281]:
+              - cell "A Limited key is enough" [ref=e282]
+              - cell "The app checks your key when you add it, tells you what works and what does not, and warns you if the key has more access than Wingman needs." [ref=e283]
+            - row [ref=e284]:
+              - cell "Your data, your call" [ref=e285]
+              - cell "Keys are stored encrypted. Delete your account in the app and your key, settings and devices are removed from our server. Wingman is independent and has no link to Torn." [ref=e286]
+      - generic [ref=e287]:
+        - heading "Join the Android test" [level=2] [ref=e288]
+        - table [ref=e289]:
+          - rowgroup [ref=e290]:
+            - row [ref=e291]:
+              - cell "1. Request access" [ref=e292]
+              - cell "Send the email address you use with Google Play." [ref=e293]
+            - row [ref=e294]:
+              - cell "2. Get your invitation" [ref=e295]
+              - cell "When your access is approved, we email you the download link and your invite code." [ref=e296]
+            - row [ref=e297]:
+              - cell "3. Set up Wingman" [ref=e298]
+              - cell "Create your account in the app and add a Limited-access Torn API key." [ref=e299]
+        - generic [ref=e300]:
+          - generic [ref=e301]: Google Play email address
+          - textbox "Google Play email address" [ref=e302]
+          - generic [ref=e303]: Leave this field empty
+          - textbox [ref=e304]
+          - paragraph [ref=e305]:
+            - button "Request test access" [ref=e306] [cursor=pointer]
+          - status [ref=e307]
+          - paragraph [ref=e308]:
+            - text: We use your email address only to manage your test invitation and to contact you about the test. See the
+            - link "Privacy Policy" [ref=e309] [cursor=pointer]:
+              - /url: /privacy
+            - text: .
+      - generic [ref=e310]:
+        - heading "Questions" [level=2] [ref=e311]
+        - group [ref=e312]:
+          - generic "Which Torn API key do I need? +" [ref=e313] [cursor=pointer]
+        - group [ref=e314]:
+          - generic "Does Wingman play Torn for me? +" [ref=e315] [cursor=pointer]
+        - group [ref=e316]:
+          - generic "Is there an iPhone version? +" [ref=e317] [cursor=pointer]
+        - group [ref=e318]:
+          - generic "What does it cost? +" [ref=e319] [cursor=pointer]
+        - group [ref=e320]:
+          - generic "Where does the data come from? +" [ref=e321] [cursor=pointer]
+        - group [ref=e322]:
+          - generic "How do I delete my account? +" [ref=e323] [cursor=pointer]
+      - generic [ref=e324]:
+        - heading "Info" [level=2] [ref=e325]
+        - list [ref=e326]:
+          - listitem [ref=e327]:
+            - link "Privacy policy" [ref=e328] [cursor=pointer]:
+              - /url: /privacy
+          - listitem [ref=e331]:
+            - link "Terms of use" [ref=e332] [cursor=pointer]:
+              - /url: /terms
+          - listitem [ref=e335]:
+            - link "Contact" [ref=e336] [cursor=pointer]:
+              - /url: mailto:wingman@mygig.life
+  - contentinfo [ref=e339]:
+    - generic [ref=e340]: Wingman, powered by myGIGlife INC.
+    - generic [ref=e341]:
+      - text: 813 Oak St, Ste 10 - 1190, Conway, AR 72032 ·
+      - link "wingman@mygig.life" [ref=e342] [cursor=pointer]:
+        - /url: mailto:wingman@mygig.life
+    - generic [ref=e343]: Wingman is an independent tool. It is not made by, affiliated with, or endorsed by Torn. The look of this page is inspired by the game's interface; the site is our own.

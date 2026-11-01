@@ -67,13 +67,13 @@ open class DashActivity : Activity() {
         r.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
         val kind = if (d.button) "BUTTON" else "LIVE TILE"
         val t = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        t.addView(txt(title(d), if (enabled) PAPER else DIM, 14f)); t.addView(txt(kind, DIM, 11f))
+        t.addView(txt(title(d), if (enabled) PAPER else DIM, 14f)); t.addView(txt(kind, DIM, 13f))
         r.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
-        fun arrow(s: String, f: () -> Unit) = Button(this).apply {
-            text = s; setTextColor(PAPER); textSize = 14f; setBackgroundResource(R.drawable.btn_ghost); minWidth = 0; minimumWidth = 0; setPadding(0, 0, 0, 0); setOnClickListener { f() }
-        }.also { r.addView(it, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(6) }) }
-        up?.let { arrow("▲", it) }; down?.let { arrow("▼", it) }
-        r.addView(Ui.pill(this, enabled) { v -> val i = state.indexOfFirst { it.first === d }; state.removeAt(i); if (v) state.add(d to true) else state.add(i, d to false); draw() })
+        fun arrow(icon: Int, desc: String, f: () -> Unit) = ImageButton(this).apply {
+            setImageResource(icon); contentDescription = desc; setBackgroundResource(R.drawable.btn_ghost); setOnClickListener { f() }
+        }.also { r.addView(it, LinearLayout.LayoutParams(dp(48), dp(48)).apply { rightMargin = dp(6) }) }
+        up?.let { arrow(R.drawable.ic_arrow_up, "Move ${title(d)} up", it) }; down?.let { arrow(R.drawable.ic_arrow_down, "Move ${title(d)} down", it) }
+        r.addView(Ui.pill(this, enabled) { v -> val i = state.indexOfFirst { it.first === d }; state.removeAt(i); if (v) state.add(d to true) else state.add(i, d to false); draw() }.also { it.label = title(d) })
         return r
     }
 
@@ -91,7 +91,7 @@ open class DashActivity : Activity() {
     private fun chip(label: String, sel: Boolean, onTap: () -> Unit) = TextView(this).apply {
         text = label; typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); textSize = 13f; letterSpacing = 0.06f; gravity = Gravity.CENTER
         setTextColor(if (sel) Color.parseColor("#0E0E0C") else DIM); setBackgroundResource(if (sel) R.drawable.pill_on else R.drawable.pill_off)
-        setPadding(dp(14), 0, dp(14), 0); minHeight = dp(38); setOnClickListener { onTap() }
+        setPadding(dp(14), 0, dp(14), 0); minHeight = dp(44); setOnClickListener { onTap() }
     }
 
     private fun draw() {
@@ -99,11 +99,11 @@ open class DashActivity : Activity() {
         tabs.removeAllViews()
         sections().forEach { s ->
             val n = if (s == "Layout") shown.size else shown.count { Tiles.group(state[it].first) == s }
-            tabs.addView(chip(if (n > 0) "${s.uppercase()} $n" else s.uppercase(), s == tab) { tab = s; draw() }, LinearLayout.LayoutParams(-2, dp(38)).apply { rightMargin = dp(8) })
+            tabs.addView(chip(if (n > 0) "${s.uppercase()} $n" else s.uppercase(), s == tab) { tab = s; draw() }, LinearLayout.LayoutParams(-2, dp(44)).apply { rightMargin = dp(8) })
         }
         col.removeAllViews()
         if (tab == "Layout") {
-            col.addView(txt("Shown on the widget, in this order. Live tiles come first, then buttons.", DIM, 12f).apply { setPadding(0, dp(4), 0, dp(10)) })
+            col.addView(txt("Shown on the widget, in this order. Live tiles come first, then buttons.", DIM, 13f).apply { setPadding(0, dp(4), 0, dp(10)) })
             shown.forEachIndexed { pos, i ->
                 col.addView(row(state[i].first, true,
                     if (pos > 0) { { state.add(shown[pos - 1], state.removeAt(i)); draw() } } else null,
@@ -116,7 +116,7 @@ open class DashActivity : Activity() {
         items.forEach { i -> col.addView(row(state[i].first, state[i].second, null, null)) }
         if (tab == "Shortcuts") {
             col.addView(txt("YOUR OWN SHORTCUTS", AMBER, 14f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
-            col.addView(txt("Give a short name and a Torn page path, for example /bazaar.php or /page.php?sid=slots. Then switch the shortcut ON above. Only torn.com pages work.", DIM, 12f))
+            col.addView(txt("Give a short name and a Torn page path, for example /bazaar.php or /page.php?sid=slots. Then switch the shortcut ON above. Only torn.com pages work.", DIM, 13f))
             for (i in 0 until 4) {
                 val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
                 line.addView(field("Name", names[i]) { names[i] = it }, LinearLayout.LayoutParams(0, -2, 1f))

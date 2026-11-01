@@ -17,8 +17,12 @@ class AccountActivity : Activity() {
     private lateinit var status: TextView
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     private fun ui(f: () -> Unit) = runOnUiThread(f)
-    private fun bg(f: () -> Unit) = Thread { try { f() } catch (e: Throwable) { say("Error: $e", STOP) } }.start()
-    private fun say(t: String, c: Int = DIM) = ui { status.text = t; status.setTextColor(c) }
+    private fun bg(f: () -> Unit) = Thread { try { f() } catch (e: Throwable) { say(Ui.plainError(e), STOP) } }.start()
+    private fun say(t: String, c: Int = DIM) = ui {
+        status.text = t; status.setTextColor(c)
+        if (t.isNotBlank() && !t.endsWith("…")) Toast.makeText(this, t, if (c == STOP) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+        status.announceForAccessibility(t)
+    }
 
     private fun txt(t: String, c: Int, size: Float, bold: Boolean = false) = TextView(this).apply {
         text = t; setTextColor(c); textSize = size; typeface = if (bold) Typeface.create(Typeface.MONOSPACE, Typeface.BOLD) else Typeface.MONOSPACE
@@ -32,7 +36,7 @@ class AccountActivity : Activity() {
         setTextColor(if (primary) Color.parseColor("#0E0E0C") else AMBER); setBackgroundResource(if (primary) R.drawable.btn_amber else R.drawable.btn_ghost_amber)
         setOnClickListener { click() }
     }.also { col.addView(it, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) }) }
-    private fun label(t: String) = col.addView(txt(t.uppercase(), DIM, 11f).apply { letterSpacing = 0.08f; setPadding(0, dp(14), 0, dp(4)) })
+    private fun label(t: String) = col.addView(txt(t.uppercase(), DIM, 13f).apply { tag = "label"; letterSpacing = 0.08f; setPadding(0, dp(14), 0, dp(4)) })
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -44,7 +48,7 @@ class AccountActivity : Activity() {
     private fun draw() {
         col.removeAllViews()
         col.addView(txt("ACCOUNT", AMBER, 24f, true).apply { letterSpacing = 0.1f })
-        status = txt("", DIM, 12f).apply { setPadding(0, dp(8), 0, 0) }; col.addView(status)
+        status = txt("", DIM, 13f).apply { setPadding(0, dp(8), 0, 0) }; col.addView(status)
         report = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(8), 0, 0) }
         if (Prefs.get(this, "secret").isEmpty()) signedOut() else { say("Loading…"); bg { loadMe() } }
     }
@@ -52,13 +56,14 @@ class AccountActivity : Activity() {
     // ---- Not signed in: invite code and Torn key ----
     private fun signedOut() {
         col.addView(txt("Create an account to use Wingman. You need an invite code and a Torn API key.", DIM, 13f).apply { setPadding(0, dp(6), 0, 0) })
-        col.addView(txt("Which key? Make a Limited Access key in Torn (Settings, API Keys). Wingman only reads your data. Full access is not needed and is less safe.", AMBER, 12f).apply { setPadding(0, dp(8), 0, 0) })
+        col.addView(txt("Which key? Make a Limited Access key in Torn (Settings, API Keys). Wingman only reads your data. Full access is not needed and is less safe.", AMBER, 13f).apply { setPadding(0, dp(8), 0, 0) })
         val invite = field("invite code", true); val key = field("Torn API key (16 characters)", true)
         label("Invite code"); col.addView(invite); label("Torn API key"); col.addView(key)
         col.addView(report)
         fun hdr() = mapOf("X-Invite-Code" to invite.text.toString().trim())
         fun body() = JSONObject().put("tornKey", key.text.toString().trim()).toString()
         button("Check my key", false) { say("Checking…"); bg { val (c, t) = Api.send(this, "POST", "/keycheck", body(), hdr(), false); showResult(c, t) } }
+        Ui.linkLabels(col)
         button("Create account", true) {
             say("Creating account…")
             bg {
@@ -96,6 +101,7 @@ class AccountActivity : Activity() {
                         .setNegativeButton("Cancel", null).show()
                 }
             }
+            Ui.linkLabels(col)
             button("Sign out of this phone", false) { Prefs.put(this, "secret", ""); draw() }
         }
     }
@@ -118,7 +124,7 @@ class AccountActivity : Activity() {
                 report.addView(if (f.optBoolean("ok")) txt("✓ ${f.optString("label")}", GO, 13f) else txt("✗ ${f.optString("label")}: ${f.optString("why")}", if (f.optBoolean("core")) STOP else YELLOW, 13f))
             }
             val ad = r.optJSONArray("advice")
-            for (i in 0 until (ad?.length() ?: 0)) report.addView(txt(ad!!.getString(i), AMBER, 12f).apply { setPadding(0, dp(8), 0, 0) })
+            for (i in 0 until (ad?.length() ?: 0)) report.addView(txt(ad!!.getString(i), AMBER, 13f).apply { setPadding(0, dp(8), 0, 0) })
         }
     }
 

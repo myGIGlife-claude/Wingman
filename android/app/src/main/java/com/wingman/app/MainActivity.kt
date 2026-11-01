@@ -85,7 +85,9 @@ class MainActivity : Activity() {
     private fun mono(t: TextView, size: Float, color: Int, bold: Boolean = false) = t.apply {
         textSize = size; setTextColor(color); typeface = if (bold) Typeface.create(Typeface.MONOSPACE, Typeface.BOLD) else Typeface.MONOSPACE
     }
-    private fun label(t: String) = mono(TextView(this).apply { text = t.uppercase(); letterSpacing = 0.08f; setPadding(0, dp(12), 0, dp(4)) }, 11f, dim)
+    private fun label(t: String) = mono(TextView(this).apply { text = t.uppercase(); tag = "label"; letterSpacing = 0.08f; setPadding(0, dp(12), 0, dp(4)) }, 12f, dim)
+    // Explanations are set in the body face, not the monospace used for data.
+    private fun para(t: String, top: Int = 0) = TextView(this).apply { text = t; setTextColor(dim); textSize = 13f; typeface = Typeface.SANS_SERIF; setLineSpacing(0f, 1.2f); setPadding(0, dp(top), 0, 0) }
     private fun field(hint: String, num: Boolean = false) = EditText(this).apply {
         setHint(hint); setHintTextColor(dim); setSingleLine(); mono(this, 15f, paper)
         if (num) inputType = InputType.TYPE_CLASS_NUMBER
@@ -159,7 +161,7 @@ class MainActivity : Activity() {
 
         val hasUrl = Prefs.get(this, "secret").isNotEmpty() // signed in (or the owner secret is set)
         section(col, "ACCOUNT", { if (Prefs.get(this, "secret").isEmpty()) "Not signed in" else "Torn key, sign-up and sign-out" }, !hasUrl) {
-            addView(mono(TextView(this@MainActivity).apply { text = "Sign up with an invite code, check what your Torn key can do, change it, or delete your account." }, 12f, dim))
+            addView(para("Sign up with an invite code, check what your Torn key can do, change it, or delete your account."))
             addView(button("Account and Torn key", true) { startActivity(Intent(this@MainActivity, AccountActivity::class.java)) })
         }
         // Advanced: point the app at another server or use the owner secret. Hidden from players; tap the version number seven times.
@@ -173,7 +175,7 @@ class MainActivity : Activity() {
         section(col, "TIMING", { "shop ${shop.text}m · safety ${safety.text}m · carry ${cap.text} · lock ${buf.text}m" }, false) {
             addView(label("Shopping minutes")); addView(shop); addView(label("Safety minutes")); addView(safety)
             addView(label("Items you can carry")); addView(cap); addView(label("Fly lock buffer (minutes before OC)")); addView(buf)
-            addView(mono(TextView(this@MainActivity).apply { text = "The Fly button locks when a round trip plus this buffer no longer fits before your OC."; setPadding(0, dp(6), 0, 0) }, 12f, dim))
+            addView(para("The Fly button locks when a round trip plus this buffer no longer fits before your OC.", 6))
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(14), 0, 0)
                 addView(mono(TextView(this@MainActivity).apply { text = "Xanax step when the drug cooldown is up" }, 14f, paper), LinearLayout.LayoutParams(0, -2, 1f))
@@ -188,17 +190,17 @@ class MainActivity : Activity() {
             setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://ffscouter.com"))) } }, 13f, amber, true)
         section(col, "TARGETS", { if (ffOn.on) "FF Scouter · FF ≤ ${tgFF.text} · offline ≥ ${tgOff.text}m" else "level ≤ mine ${tgAbove.text.toString().toIntOrNull()?.let { if (it >= 0) "+$it" else "$it" } ?: "+0"} · offline ≥ ${tgOff.text}m" }, false) {
             addView(label("FF Scouter key"))
-            addView(mono(TextView(this@MainActivity).apply { text = "Add your FF Scouter key to see many more targets, each with a difficulty rating. Register at ffscouter.com first, then paste your key here." }, 12f, dim))
+            addView(para("Add your FF Scouter key to see many more targets, each with a difficulty rating. Register at ffscouter.com first, then paste your key here."))
             addView(ffKey)
             addView(button("Check and save key", true) { checkFF() })
             addView(ffMsg); addView(ffLink)
-            addView(mono(TextView(this@MainActivity).apply { text = "The attack list starts with your in-game Targets list: players who are offline long enough and not in hospital or traveling. For players you have already fought, Wingman also works out how hard they are from your own fair fights." }, 12f, dim))
+            addView(para("The attack list starts with your in-game Targets list: players who are offline long enough and not in hospital or traveling. For players you have already fought, Wingman also works out how hard they are from your own fair fights."))
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(14), 0, 0)
                 addView(mono(TextView(this@MainActivity).apply { text = "Show more targets from FF Scouter" }, 14f, paper), LinearLayout.LayoutParams(0, -2, 1f))
                 addView(ffOn)
             })
-            addView(mono(TextView(this@MainActivity).apply { text = "FF Scouter looks beyond your in-game list and rates how hard each player is. Your key is sent only to ffscouter.com. Use a custom key made for FF Scouter, not your main Torn key."; setPadding(0, dp(6), 0, 0) }, 12f, dim))
+            addView(para("FF Scouter looks beyond your in-game list and rates how hard each player is. Your key is sent only to ffscouter.com. Use a custom key made for FF Scouter, not your main Torn key.", 6))
             addView(label("Difficulty to show (fair fight 1.0 to 3.0; lower means weaker targets)")); addView(tgFF)
             addView(label("Without FF Scouter: highest level vs yours (0 = your level or lower)")); addView(tgAbove)
             addView(label("Offline for at least (minutes)")); addView(tgOff)
@@ -227,6 +229,8 @@ class MainActivity : Activity() {
             addView(button("Battery: set Unrestricted", false) { batteryHelp() })
         }
 
+        Ui.linkLabels(col)
+
         setContentView(ScrollView(this).apply { setBackgroundColor(Color.parseColor("#0E0E0C")); addView(col); Ui.fitSystemBars(this) })
         Prefs.get(this, "crash").takeIf { it.isNotEmpty() }?.let { status.text = "LAST CRASH:\n$it"; Prefs.put(this, "crash", "") }
         wasSignedIn = hasUrl
@@ -246,7 +250,7 @@ class MainActivity : Activity() {
             val sw = Ui.pill(this, alertState[d.key] ?: d.on) { v ->
                 alertState[d.key] = v; title.setTextColor(if (v) paper else dim); summaries.forEach { (t, f) -> t.text = f() }; save()
             }
-            sw.tag = d.key
+            sw.tag = d.key; sw.label = d.title
             title.setTextColor(if (alertState[d.key] ?: d.on) paper else dim)
             row.addView(sw); body.addView(row)
         }
@@ -265,7 +269,7 @@ class MainActivity : Activity() {
                 say("Downloading update…")
                 bg {
                     val f = Update.download(this, i) { p -> say("Downloading update… $p%") }
-                    if (f == null) say("Download failed. Try again.") else { say("Opening the installer…"); runOnUiThread { Update.install(this, f) } }
+                    if (f == null) say(Update.lastFailure.ifEmpty { "Download failed. Try again." }) else { say("Opening the installer…"); runOnUiThread { Update.install(this, f) } }
                 }
             })
         }
@@ -273,8 +277,13 @@ class MainActivity : Activity() {
 
     override fun onResume() { super.onResume(); if ((Prefs.get(this, "secret").isNotEmpty()) != wasSignedIn) recreate() }
 
-    private fun bg(f: () -> Unit) = Thread { try { f() } catch (e: Throwable) { say("Error: " + e.toString()) } }.start()
-    private fun say(t: String) = runOnUiThread { status.text = t }
+    private fun bg(f: () -> Unit) = Thread { try { f() } catch (e: Throwable) { say(Ui.plainError(e)) } }.start()
+    // The result shows where you are looking: a toast, and the status line at the top. Messages that are still in progress ("…") skip the toast.
+    private fun say(t: String) = runOnUiThread {
+        status.text = t
+        if (t.isNotBlank() && !t.endsWith("…")) Toast.makeText(this, t, if (t.contains("fail", true) || t.startsWith("Could not") || t.startsWith("Something")) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+        status.announceForAccessibility(t)
+    }
 
     private fun connect() {
         val u = url.text.toString().trim(); Prefs.put(this, "url", if (u == BuildConfig.DEFAULT_BACKEND) "" else u); Prefs.put(this, "secret", secret.text.toString().trim())
