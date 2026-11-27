@@ -10,7 +10,7 @@
   "observability": { "enabled": true, "traces": { "enabled": true } },
   "d1_databases": [
     // Placeholder id: replace with the id printed by `wrangler d1 create wingman`.
-    { "binding": "DB", "database_name": "wingman", "database_id": "00000000-0000-0000-0000-000000000000" }
+    { "binding": "DB", "database_name": "wingman", "database_id": "5649ef47-781a-489c-a2aa-a97b87ccdb68" }
   ],
   "r2_buckets": [
     // Private bucket holding release APKs; served only to signed-in players by GET /update/apk.
