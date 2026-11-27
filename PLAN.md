@@ -1,10 +1,10 @@
-Last updated: 2026-10-28 15:05 UTC
+Last updated: 2026-11-27 (Cloudflare port started)
 
 ## Goal
 Wingman (Torn OC run helper): GCP backend (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
 
 ## Current task
-Multi-user backend is deployed (invite-only, closed until INVITE_CODE secret exists). Next: Android app sign-up/token screen, then own FF estimate to replace ffscouter.
+Cloudflare Workers port in `worker/` (GCP billing unlinked, backend down). Build + local tests, then deploy to workers.dev for a test. Open: FCM credential (org blocks SA keys), app switch needs Jonathan OK.
 
 ## Tasks
 - [x] Backend: plan.ts + tests (11 pass)
@@ -28,7 +28,7 @@ Multi-user backend is deployed (invite-only, closed until INVITE_CODE secret exi
 - [x] v1.19.0: permanent release signing key (~/.config/wingman, backup script infra/backup-keystore.mjs, Jonathan to run), in-app updater (banner, download, install), backend GET /update and /update/apk (signed-in only, private bucket), infra/release.mjs.
 - [x] v1.20.3 + site: all 15 findings from the interface review fixed (feedback toasts, named controls and labels, 44/48 px targets, plain errors, tabs keyboard pattern, pause control, contrast, wrapping menu, text sizes, heading order, wording). Not verified on a device (no emulator).
 - [ ] Skipped, with reasons: YATA's own loot feed (April timestamps, stale); stock exchange benefit alerts (v1 user/stocks has only shares and transactions, no benefit-ready info); faction OC readiness (v2 faction/crimes returns error 7 for the owner key); inventory worth (v1 inventory selection is gone, v2 shape unknown); trains available, rental filter (no verified source)
-- [ ] Cloudflare Workers port (optional, only if GCP billing is a problem)
+- [ ] Cloudflare Workers port in `worker/` (D1 + cron + R2 + FCM HTTP v1). Done when: local tests pass, deployed worker ticks for the owner key, Jonathan OKs pointing the app at it.
 
 ## Decisions
 - 2026-10-24: No workers attached, no gcloud/firebase CLI on server; building code myself. GCP work goes through the clauderc service account (cannot grant roles or link billing).
@@ -39,6 +39,8 @@ Multi-user backend is deployed (invite-only, closed until INVITE_CODE secret exi
 - 2026-10-24: Figma designs for widget states and app screens: https://www.figma.com/design/FmUYycRA0WJanbNAgYNtxB (Wingman UI). Next: apply the look in code.
 
 - 2026-10-28: Multi-user on Cloud Run + Firestore. Owner keeps legacy doc paths (no migration). Sign-up closed until INVITE_CODE secret exists; KEY_ENC_SECRET secret must exist first (creating secrets was blocked in auto mode; Jonathan or an allowed session creates it).
+
+- 2026-11-27: Audit done (2 medium: /keycheck invite brute force, unbounded /register). GCP billing unlinked; Jonathan asked for the free Cloudflare backend.
 
 ## Known issues
 - Sign-up is open to anyone with the invite code (secrets created 2026-10-28; auto mode blocks secret writes from Claude, Jonathan runs infra/signup-secrets.mjs). Real end-to-end sign-up with a Torn key not yet tested.
