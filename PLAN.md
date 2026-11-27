@@ -4,7 +4,7 @@ Last updated: 2026-11-27 (Cloudflare port started)
 Wingman (Torn OC run helper): GCP backend (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
 
 ## Current task
-Cloudflare worker built + tested locally (84+2 tests, commit 23496da). D1 `wingman` (5649ef47-...) + R2 `wingman-releases` created, schema applied, secrets generated in ~/.config/wingman/worker-secrets.json (FCM key ~/.config/wingman/fcm-sa.json). Blocked: CLOUDFLARE_API_TOKEN lacks Workers Scripts/D1/R2 Edit; Jonathan to add. Next: `wrangler deploy`, `wrangler secret bulk ~/.config/wingman/worker-secrets.json`, live test, then (with OK) point app at the workers.dev URL.
+Worker LIVE at https://wingman.mygiglife.workers.dev (D1 5649ef47, R2 wingman-releases, 7 secrets from ~/.config/wingman/worker-secrets.json). Live test passed; cron every minute OK, CPU 5-11 ms cron / 10-23 ms per user tick, no 1102 yet. Next (needs Jonathan OK): app v1.21 with DEFAULT_BACKEND = workers URL, send APK, he signs in again; userscript @connect; port infra/release.mjs to R2.
 
 ## Tasks
 - [x] Backend: plan.ts + tests (11 pass)
