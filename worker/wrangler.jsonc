@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "wingman",
+  // build.mjs bundles src/index.ts and swaps backend/src/{store,shared,fcm,torn}.ts for the Workers versions in src/.
+  "main": "dist/index.js",
+  "build": { "command": "node build.mjs", "watch_dir": ["src", "../backend/src"] },
+  "compatibility_date": "2026-11-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true, "traces": { "enabled": true } },
+  "d1_databases": [
+    // Placeholder id: replace with the id printed by `wrangler d1 create wingman`.
+    { "binding": "DB", "database_name": "wingman", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ],
+  "r2_buckets": [
+    // Private bucket holding release APKs; served only to signed-in players by GET /update/apk.
+    { "binding": "RELEASES", "bucket_name": "wingman-releases" }
+  ],
+  // The cron fans out one call per player through this binding, so every player's tick is its own invocation
+  // with its own CPU and subrequest budget.
+  "services": [{ "binding": "SELF", "service": "wingman" }]
+  // Secrets (wrangler secret put): TICK_SECRET, APP_SECRET, KEY_ENC_SECRET, INVITE_CODE, TORN_KEY, FFSCOUTER_KEY (optional), FCM_SERVICE_ACCOUNT.
+}

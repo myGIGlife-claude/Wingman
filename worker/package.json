@@ -1,0 +1,17 @@
+{
+  "name": "wingman-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "wrangler dev --local --test-scheduled",
+    "db:local": "wrangler d1 execute wingman --local --file schema.sql",
+    "test": "npx -y node@24 --test \"test/*.test.ts\"",
+    "typecheck": "wrangler types && tsc --noEmit"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3",
+    "wrangler": "4.160.1"
+  }
+}

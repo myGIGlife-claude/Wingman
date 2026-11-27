@@ -1,0 +1,11 @@
+# Copy to .dev.vars (gitignored) for wrangler dev. Dummy values are fine except TORN_KEY.
+TICK_SECRET=dev-tick-secret
+APP_SECRET=dev-app-secret-owner
+KEY_ENC_SECRET=dev-enc-secret
+INVITE_CODE=dev-invite
+TORN_KEY=
+FFSCOUTER_KEY=
+# One-line service-account JSON in single quotes; leave empty to skip pushes.
+FCM_SERVICE_ACCOUNT=
+# Any value: FCM validates messages but delivers nothing.
+FCM_VALIDATE_ONLY=1
