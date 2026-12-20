@@ -19,10 +19,10 @@ android {
         applicationId = "com.wingman.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 49
-        versionName = "1.20.3"
+        versionCode = 50
+        versionName = "1.21"
         // The server every install talks to, built in so players never type it. Override with -Pwingman.backend=... for your own backend.
-        buildConfigField("String", "DEFAULT_BACKEND", "\"${(project.findProperty("wingman.backend") as String?) ?: "https://wingman-backend-6aw2bbejsa-ue.a.run.app"}\"")
+        buildConfigField("String", "DEFAULT_BACKEND", "\"${(project.findProperty("wingman.backend") as String?) ?: "https://wingman.mygiglife.workers.dev"}\"")
     }
     lint { checkReleaseBuilds = false } // the release lint needs extra downloads; the debug build and tests already run on every change
     signingConfigs {

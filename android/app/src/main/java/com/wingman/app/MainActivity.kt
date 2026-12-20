@@ -151,7 +151,7 @@ class MainActivity : Activity() {
         updateBar.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
         col.addView(updateBar)
 
-        url = field("https://…run.app"); secret = field("app secret"); secret.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        url = field("https://wingman.mygiglife.workers.dev"); secret = field("app secret"); secret.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         url.setText(Prefs.url(this)); secret.setText(Prefs.get(this, "secret"))
         dest = Picker(dests); method = Picker(methods); item = Picker(emptyList())
         dest.onPick = { bg { loadItems(dests[dest.index].first, ""); save() } }; item.onPick = { save() }

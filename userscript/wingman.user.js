@@ -1,13 +1,14 @@
 // ==UserScript==
 // @name         Wingman
 // @namespace    ocrp.torn
-// @version      1.1.2
+// @version      1.1.3
 // @description  Torn PDA helper: OC countdown, "does a trip fit before my OC?" check, foreign stock watch with restock alarm, and a home checklist (Xanax, gym, crimes). Reads the API only. Every game action stays your tap.
 // @match        https://www.torn.com/*
 // @grant        GM_xmlhttpRequest
 // @connect      api.torn.com
 // @connect      yata.yt
 // @connect      *.run.app
+// @connect      wingman.mygiglife.workers.dev
 // @run-at       document-end
 // ==/UserScript==
 
@@ -656,7 +657,7 @@
       + `<label>Safety buffer (min)<input name="safetyMin" type="number" inputmode="numeric" min="0" max="120" value="${c.safetyMin}"></label></div>`
       + `<label>Fly lock buffer (min before OC)<input name="flyBufferMin" type="number" inputmode="numeric" min="0" max="600" value="${c.flyBufferMin}"></label>`
       + `<label>Items you can carry<input name="capacity" type="number" inputmode="numeric" min="1" max="200" value="${c.capacity}"></label>`
-      + `<label>Wingman backend URL (optional)<input name="backend" value="${esc(c.backend)}" placeholder="https://…run.app" autocomplete="off"></label>`
+      + `<label>Wingman backend URL (optional)<input name="backend" value="${esc(c.backend)}" placeholder="https://wingman.mygiglife.workers.dev" autocomplete="off"></label>`
       + `<label>Wingman app secret (optional)<input name="secret" type="password" value="${esc(c.secret)}" autocomplete="off"></label>`
       + `<div class="ocrp-row2"><label>Check Torn every (sec)<input name="poll" type="number" inputmode="numeric" min="30" max="600" value="${c.poll}"></label>`
       + `<label>Panel side<select name="side">${opts([['left', 'Left'], ['right', 'Right']], c.side)}</select></label></div>`
