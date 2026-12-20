@@ -32,7 +32,7 @@ Worker LIVE at https://wingman.mygiglife.workers.dev (D1 5649ef47, R2 wingman-re
 - [x] 2026-12-20 GitHub cleanup: 0 Dependabot alerts (backend lockfile refresh, wrangler 4.176.0), Android deps AGP 9.5.3 / BoM 35.3.0 / core-ktx 1.20.0 (emulator + CI green)
 - [ ] Port infra/release.mjs to R2 + D1 release row (in-app updates don't work on the new backend until then)
 - [ ] App hardening (ship as v1.22): updater sha check fail-closed, drop unused REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, R8 minify, WorkManager network constraint
-- [ ] Ask Jonathan: delete the retired GCP deploy scripts in infra/ (backend/src stays: the worker reuses it)
+- [x] 2026-12-20 Removed the retired Cloud Run deploy scripts from infra/ (Jonathan OK)
 
 ## Decisions
 - 2026-10-24: No workers attached, no gcloud/firebase CLI on server; building code myself. GCP work goes through the clauderc service account (cannot grant roles or link billing).
@@ -47,6 +47,6 @@ Worker LIVE at https://wingman.mygiglife.workers.dev (D1 5649ef47, R2 wingman-re
 - 2026-11-27: Audit done (2 medium: /keycheck invite brute force, unbounded /register). GCP billing unlinked; Jonathan asked for the free Cloudflare backend.
 
 ## Known issues
-- Sign-up is open to anyone with the invite code (secrets created 2026-10-28; auto mode blocks secret writes from Claude, Jonathan runs infra/signup-secrets.mjs). Real end-to-end sign-up with a Torn key not yet tested.
+- Sign-up is open to anyone with the invite code (secrets created 2026-10-28; auto mode blocks secret writes from Claude, now in worker secrets). Real end-to-end sign-up with a Torn key not yet tested.
 - Torn per-IP API limit with many users unverified; tick budget 22s, 6 workers (about 30-60 users per tick).
 - Need from Jonathan: link billing to `wingman-oc` in console; Torn API key (Limited) via cLaudeRC. Region assumed us-east1.
