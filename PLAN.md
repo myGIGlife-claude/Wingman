@@ -29,6 +29,10 @@ Worker LIVE at https://wingman.mygiglife.workers.dev (D1 5649ef47, R2 wingman-re
 - [x] v1.20.3 + site: all 15 findings from the interface review fixed (feedback toasts, named controls and labels, 44/48 px targets, plain errors, tabs keyboard pattern, pause control, contrast, wrapping menu, text sizes, heading order, wording). Not verified on a device (no emulator).
 - [ ] Skipped, with reasons: YATA's own loot feed (April timestamps, stale); stock exchange benefit alerts (v1 user/stocks has only shares and transactions, no benefit-ready info); faction OC readiness (v2 faction/crimes returns error 7 for the owner key); inventory worth (v1 inventory selection is gone, v2 shape unknown); trains available, rental filter (no verified source)
 - [ ] Cloudflare Workers port in `worker/` (D1 + cron + R2 + FCM HTTP v1). Done when: local tests pass, deployed worker ticks for the owner key, Jonathan OKs pointing the app at it.
+- [x] 2026-12-20 GitHub cleanup: 0 Dependabot alerts (backend lockfile refresh, wrangler 4.176.0), Android deps AGP 9.5.3 / BoM 35.3.0 / core-ktx 1.20.0 (emulator + CI green)
+- [ ] Port infra/release.mjs to R2 + D1 release row (in-app updates don't work on the new backend until then)
+- [ ] App hardening (ship as v1.22): updater sha check fail-closed, drop unused REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, R8 minify, WorkManager network constraint
+- [ ] Ask Jonathan: delete the retired GCP deploy scripts in infra/ (backend/src stays: the worker reuses it)
 
 ## Decisions
 - 2026-10-24: No workers attached, no gcloud/firebase CLI on server; building code myself. GCP work goes through the clauderc service account (cannot grant roles or link billing).
