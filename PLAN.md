@@ -1,10 +1,10 @@
-Last updated: 2026-11-27 (Cloudflare port started)
+Last updated: 2026-12-20 (v1.21 sent)
 
 ## Goal
 Wingman (Torn OC run helper): GCP backend (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
 
 ## Current task
-Worker LIVE at https://wingman.mygiglife.workers.dev (D1 5649ef47, R2 wingman-releases, 7 secrets from ~/.config/wingman/worker-secrets.json). Live test passed; cron every minute OK, CPU 5-11 ms cron / 10-23 ms per user tick, no 1102 yet. Next (needs Jonathan OK): app v1.21 with DEFAULT_BACKEND = workers URL, send APK, he signs in again; userscript @connect; port infra/release.mjs to R2.
+Worker LIVE at https://wingman.mygiglife.workers.dev (D1 5649ef47, R2 wingman-releases, 7 secrets from ~/.config/wingman/worker-secrets.json). Live test passed; cron every minute OK, CPU 5-11 ms cron / 10-23 ms per user tick, no 1102 yet. v1.21 (a675324) built, emulator-checked and sent to Jonathan with the invite code; he signs up again on the new backend. Next: confirm his sign-up and widget data via D1, port infra/release.mjs to R2 + D1 release row, update CLAUDE.md deploy notes. Build needs android/app/google-services.json (gitignored; regenerate with infra/firebase.mjs).
 
 ## Tasks
 - [x] Backend: plan.ts + tests (11 pass)
