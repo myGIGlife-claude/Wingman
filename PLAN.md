@@ -33,7 +33,7 @@ Worker LIVE at https://wingman.mygiglife.workers.dev (D1 5649ef47, R2 wingman-re
 - [ ] Port infra/release.mjs to R2 + D1 release row (in-app updates don't work on the new backend until then)
 - [ ] App hardening (ship as v1.22): updater sha check fail-closed, drop unused REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, R8 minify, WorkManager network constraint
 - [x] 2026-12-20 Removed the retired Cloud Run deploy scripts from infra/ (Jonathan OK)
-- [x] 2026-12-27 Bazaar Fill userscript v1.0.0 (lowest of item market and bazaars, undercut $ or %, keep N). Buttons confirmed on Jonathan's real page. v1.1.0: settings link in the title bar, bigger movable message, choice of price sources, All button (ignores keep), long names no longer hide the buttons.
+- [x] 2026-12-27 Bazaar Fill userscript v1.0.0 (lowest of item market and bazaars, undercut $ or %, keep N). Buttons confirmed on Jonathan's real page. v1.1.0: settings link in the title bar, bigger movable message, choice of price sources, All button (ignores keep), long names no longer hide the buttons. v1.2.0: says when a Torn City shop pays more (v2 torn/items value.shops, checked against the real API).
 
 ## Decisions
 - 2026-10-24: No workers attached, no gcloud/firebase CLI on server; building code myself. GCP work goes through the clauderc service account (cannot grant roles or link billing).

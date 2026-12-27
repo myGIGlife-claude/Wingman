@@ -1,15 +1,15 @@
 // ==UserScript==
 // @name         Wingman Bazaar
 // @namespace    ocrp.torn
-// @version      1.1.0
-// @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), undercuts it by your $ or %, and fills in all but the number you keep, or all of them. You check it and tap Torn's own button.
+// @version      1.2.0
+// @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), undercuts it by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more. You check it and tap Torn's own button.
 // @match        https://www.torn.com/bazaar.php*
 // @grant        none
 // @run-at       document-end
 // ==/UserScript==
 
 /*
- * Reads api.torn.com (item market, item value, your player id) and weav3r.dev (other players' bazaars; only the item number is sent).
+ * Reads api.torn.com (item market, item value, shop prices, your player id) and weav3r.dev (other players' bazaars; only the item number is sent).
  * It only fills in boxes on the page you are viewing. It never clicks, ticks or submits anything.
  */
 
@@ -25,6 +25,10 @@
   /* ---- rules (tested in wingman-bazaar.test.mjs) ---- */
 
   const lowest = offers => offers.filter(o => o.price > 0).reduce((a, b) => (a && a.price <= b.price ? a : b), null);
+
+  // Best-paying shop in Torn City. Overseas shops are left out: the item is in your hands here.
+  const bestShop = shops => shops.filter(s => s.country === 'Torn' && s.sell_price > 0)
+    .reduce((a, b) => (a && a.sell_price >= b.sell_price ? a : b), null);
 
   function undercutPrice(price, cfg) {
     return Math.floor(cfg.unit === '%' ? price * (100 - cfg.undercut) / 100 : price - cfg.undercut);
@@ -49,7 +53,7 @@
     };
   }
 
-  if (typeof document === 'undefined') { module.exports = { lowest, undercutPrice, ownedCount, cleanCfg }; return; }
+  if (typeof document === 'undefined') { module.exports = { lowest, bestShop, undercutPrice, ownedCount, cleanCfg }; return; }
 
   /* ---- data ---- */
 
@@ -71,6 +75,13 @@
     return d;
   }
 
+  const items = {}; // item value and shops barely change, so one read per item per page visit
+  function itemInfo(id) {
+    items[id] ||= torn(`torn/${id}/items`).then(d => d.items[0].value);
+    items[id].catch(() => { delete items[id]; });
+    return items[id];
+  }
+
   // Each source gives its offers, plus Torn's market value when the reply has it.
   const FETCH = {
     async bazaar(id) {
@@ -85,19 +96,22 @@
       return { offers: itemmarket.listings, worth: itemmarket.item.average_price };
     },
     async value(id) {
-      const price = (await torn(`torn/${id}/items`)).items[0].value.market_price;
+      const price = (await itemInfo(id)).market_price;
       return { offers: [{ price }], worth: price };
     },
   };
 
   async function lookup(id) {
-    const res = await Promise.allSettled(cfg.from.map(k => FETCH[k](id)));
+    const [info, ...res] = await Promise.allSettled([itemInfo(id), ...cfg.from.map(k => FETCH[k](id))]);
     if (res.every(r => r.status === 'rejected')) throw res[0].reason;
     const ok = res.map((r, i) => ({ ...r.value, from: SOURCES[cfg.from[i]] })).filter(r => r.offers);
+    const missing = cfg.from.filter((k, i) => res[i].status === 'rejected').map(k => `${SOURCES[k]} price`);
+    if (info.status === 'rejected') missing.push('city shops');
     return {
+      shop: info.value ? bestShop(info.value.shops) : null,
       low: lowest(ok.flatMap(r => r.offers.map(o => ({ price: o.price, from: r.from })))),
       worth: Math.max(0, ...ok.map(r => r.worth || 0)),
-      missing: cfg.from.filter((k, i) => res[i].status === 'rejected').map(k => SOURCES[k]).join(' or '),
+      missing: missing.join(' or '),
     };
   }
 
@@ -127,16 +141,20 @@
     const sell = owned - keep;
     if (qty && sell < 1) return say(`You have ${owned} and keep ${keep}. Tap All to sell ${owned > 1 ? 'them' : 'it'} anyway.`, true);
 
-    const { low, worth, missing } = await lookup(id);
-    const note = missing ? ` Couldn't check the ${missing} price.` : '';
-    if (!low) return say(`No price found in the places you picked.${note}`, true);
+    const { low, worth, shop, missing } = await lookup(id);
+    const note = missing ? ` Couldn't check the ${missing}.` : '';
+    const shopNote = shop ? ` ${shop.shop} buys it for ${money(shop.sell_price)}.` : '';
+    if (!low) return say(`No price found in the places you picked.${shopNote}${note}`, true);
     const price = undercutPrice(low.price, cfg);
-    if (price < 1) return say(`The lowest price is ${money(low.price)}. Your undercut is bigger than that.`, true);
-    // One joke listing could make you sell for almost nothing, so a very low price takes a second tap.
-    if (price < worth / 2 && btn.dataset.ok !== String(price)) {
+    if (price < 1) return say(`The lowest price is ${money(low.price)}. Your undercut is bigger than that.${shopNote}`, true);
+    // Bad deals take a second tap: a shop pays more, or one joke listing dragged the price to almost nothing.
+    const careful = shop && shop.sell_price > price
+      ? `Better to sell this to ${shop.shop}: it pays ${money(shop.sell_price)} each, and you'd get ${money(price)} here.`
+      : price < worth / 2 ? `Careful: ${money(price)} is under half the market value of ${money(worth)}.` : '';
+    if (careful && btn.dataset.ok !== String(price)) {
       btn.dataset.ok = String(price);
       btn.textContent = 'Use it?';
-      return say(`Careful: ${money(price)} is under half the market value of ${money(worth)}. Tap again to use it anyway.${note}`, true);
+      return say(`${careful} Tap again to use ${money(price)} anyway.${note}`, true);
     }
 
     prices.forEach(el => { el.value = String(price); }); // Torn keeps a hidden twin of the price box
@@ -156,6 +174,7 @@
       e.stopPropagation(); // the row itself opens the item details
       for (const b of btn.parentNode.children) { b.disabled = true; b.textContent = b.dataset.label; }
       btn.textContent = '…';
+      tapped = btn;
       try { await fill(row, btn, keep()); } catch (err) { say(`${err.message}. Try again.`, true); }
       if (btn.textContent === '…') btn.textContent = label;
       for (const b of btn.parentNode.children) b.disabled = false;
@@ -212,13 +231,20 @@
   const $ = sel => ui.querySelector(sel);
 
   const msg = $('.wmbz-msg');
+  let tapped = null;
   function say(text, warn) {
     msg.firstChild.textContent = text;
     msg.classList.toggle('warn', !!warn);
     msg.hidden = false;
+    msg.style.cssText = '';
     clearTimeout(say.timer);
     say.timer = setTimeout(() => { msg.hidden = true; }, 8000);
     try { const p = JSON.parse(localStorage.getItem(SPOT)); if (p) moveMsg(p.x, p.y); } catch (e) { /* keep the default spot */ }
+    // Step aside if it would cover the button you may need to tap again.
+    const m = msg.getBoundingClientRect(), b = tapped && tapped.getBoundingClientRect();
+    if (b && m.left < b.right && m.right > b.left && m.top < b.bottom && m.bottom > b.top) {
+      moveMsg(m.left, b.bottom + 8 + m.height > window.innerHeight ? b.top - m.height - 8 : b.bottom + 8);
+    }
   }
 
   function moveMsg(x, y) {
