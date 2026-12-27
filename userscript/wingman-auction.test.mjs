@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 const mod = { exports: {} };
 new Function('module', 'document', readFileSync(new URL('./wingman-auction.user.js', import.meta.url), 'utf8'))(mod, undefined);
-const { readBonus, readBid, spec, closest, cheapestAsGood } = mod.exports;
+const { readBonus, readBid, spec, closest, cheapestAsGood, versus, sameItem, slotOf } = mod.exports;
 
 const gun = (damage, accuracy, ...bonuses) => spec({ stats: { damage, accuracy, armor: null }, bonuses: bonuses.map(([title, value]) => ({ title, value })), rarity: 'yellow' });
 
@@ -45,4 +45,26 @@ test('as good or better needs every bonus and stat', () => {
   ];
   assert.equal(cheapestAsGood(mine, offers).price, 30);
   assert.equal(cheapestAsGood(mine, offers.slice(0, 2)), null);
+});
+
+test('versus lists what is better and what is lacking', () => {
+  assert.deepEqual(versus(gun(64.1, 57, ['Puncture', 17], ['Warlord', 20]), gun(62, 58.5, ['puncture', 20], ['Deadeye', 27])),
+    { better: ['+2.1 damage', 'has Warlord 20'], worse: ['−1.5 accuracy', 'Puncture 17 vs 20', 'lacks Deadeye 27'] });
+  assert.deepEqual(versus(gun(64, 57), gun(64, 57)), { better: [], worse: [] });
+  assert.deepEqual(versus({ ...gun(0, 0), coverage: 30 }, { ...gun(0, 0), coverage: 45.5 }).worse, ['−15.5 coverage']);
+});
+
+test('the same item needs the same stats and bonuses', () => {
+  assert.ok(sameItem(gun(64, 57, ['Puncture', 17]), gun(64.01, 57, ['Puncture', 17])));
+  assert.ok(!sameItem(gun(64, 57, ['Puncture', 17]), gun(64, 57)));
+  assert.ok(!sameItem(gun(64, 57), gun(64.2, 57)));
+});
+
+test('slot comes from the weapon category or the body part covered most', () => {
+  const armor = (...c) => ({ details: { coverage: c.map(([name, value]) => ({ name, value })) } });
+  assert.equal(slotOf({ details: { category: 'Secondary' } }), 'Secondary');
+  assert.equal(slotOf(armor(['Full Body', 100], ['Throat', 100], ['Arm', 100], ['Head', 4])), 'body');
+  assert.equal(slotOf(armor(['Full Body', 26], ['Groin', 100], ['Leg', 100], ['Foot', 33])), 'legs');
+  assert.equal(slotOf(armor(['Full Body', 3], ['Head', 27])), 'head');
+  assert.equal(slotOf({}), null);
 });
