@@ -5,12 +5,24 @@ import { readFileSync } from 'node:fs';
 
 const mod = { exports: {} };
 new Function('module', 'document', readFileSync(new URL('./wingman-bazaar.user.js', import.meta.url), 'utf8'))(mod, undefined);
-const { lowest, bestShop, shopDeals, shopSales, justSold, shopAt, sellHere, reprice, undercutPrice, ownedCount, cleanCfg } = mod.exports;
+const { lowest, toBeat, bestShop, shopDeals, shopSales, justSold, shopAt, sellHere, reprice, undercutPrice, ownedCount, cleanCfg } = mod.exports;
 
 test('lowest price wins, whichever place it came from', () => {
   assert.equal(lowest([{ price: 900, from: 'item market' }, { price: 850, from: 'bazaar' }]).from, 'bazaar');
   assert.equal(lowest([{ price: 0, from: 'item value' }, { price: 900, from: 'item market' }]).price, 900);
   assert.equal(lowest([]), null);
+});
+
+test('a single listing far below the rest is skipped', () => {
+  const beat = (...o) => { const b = toBeat(o.map(([price, qty]) => ({ price, qty }))); return b && [b.price, b.skipped]; };
+  assert.deepEqual(beat([396, 2], [364, 1], [399, 5]), [396, 364]);
+  assert.deepEqual(beat([240, 4], [262, 1]), [240, undefined]); // more than one for sale
+  assert.deepEqual(beat([95, 1], [100, 1]), [95, undefined]); // close to the rest
+  assert.deepEqual(beat([364, 1]), [364, undefined]); // nothing to compare with
+  assert.deepEqual(beat([364, 1], [400]), [364, undefined]); // the item value isn't a listing
+  assert.deepEqual(beat([364, 1], [380], [396, 2]), [380, 364]);
+  assert.deepEqual(beat([1, 1], [364, 1], [396, 2]), [364, 1]); // only one is skipped
+  assert.equal(beat(), null);
 });
 
 test('best shop is the top payer in Torn City only', () => {

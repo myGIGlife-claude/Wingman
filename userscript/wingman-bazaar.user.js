@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Wingman Bazaar
 // @namespace    ocrp.torn
-// @version      1.8.0
-// @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), undercuts it by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more, with links to the shop and to the cheap listing. Shop deals lists everything selling in bazaars for less than a city shop pays. Sell to shops lists your own items that a city shop pays more for, and every shop page shows what to sell there. Update prices on "Manage your Bazaar" reprices what you already have listed. You check it and tap Torn's own button.
+// @version      1.9.0
+// @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), skips a single cheap listing far below the rest, undercuts by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more, with links to the shop and to the cheap listing. Shop deals lists everything selling in bazaars for less than a city shop pays. Sell to shops lists your own items that a city shop pays more for, and every shop page shows what to sell there. Update prices on "Manage your Bazaar" reprices what you already have listed. You check it and tap Torn's own button.
 // @match        https://www.torn.com/bazaar.php*
 // @match        https://www.torn.com/shops.php*
 // @match        https://www.torn.com/bigalgunshop.php*
@@ -44,6 +44,14 @@
   const money = n => '$' + n.toLocaleString('en-US');
 
   const lowest = offers => offers.filter(o => o.price > 0).reduce((a, b) => (a && a.price <= b.price ? a : b), null);
+
+  // The offer to undercut: the lowest, unless it is a single item more than 5% below the next listing.
+  function toBeat(offers) {
+    const low = lowest(offers);
+    const rest = offers.filter(o => o !== low);
+    const next = lowest(rest.filter(o => o.qty)); // the item value has no qty: it isn't a listing
+    return low && low.qty === 1 && next && low.price < next.price * 0.95 ? { ...lowest(rest), skipped: low.price } : low;
+  }
 
   // Best-paying shop in Torn City. Overseas shops are left out: the item is in your hands here.
   const bestShop = shops => shops.filter(s => s.country === 'Torn' && s.sell_price > 0)
@@ -120,7 +128,7 @@
     };
   }
 
-  if (typeof document === 'undefined') { module.exports = { lowest, bestShop, shopDeals, shopSales, justSold, shopAt, sellHere, reprice, undercutPrice, ownedCount, cleanCfg }; return; }
+  if (typeof document === 'undefined') { module.exports = { lowest, toBeat, bestShop, shopDeals, shopSales, justSold, shopAt, sellHere, reprice, undercutPrice, ownedCount, cleanCfg }; return; }
 
   /* ---- data ---- */
 
@@ -185,9 +193,11 @@
     const ok = res.map((r, i) => ({ ...r.value, from: SOURCES[cfg.from[i]] })).filter(r => r.offers);
     const missing = cfg.from.filter((k, i) => res[i].status === 'rejected').map(k => `${SOURCES[k]} price`);
     if (info.status === 'rejected') missing.push('city shops');
+    const offers = ok.flatMap(r => r.offers.map(o => ({ ...o, from: r.from })));
     return {
       shop: info.value ? bestShop(info.value.shops) : null,
-      low: lowest(ok.flatMap(r => r.offers.map(o => ({ ...o, from: r.from })))),
+      low: toBeat(offers),
+      cheapest: lowest(offers), // the one to buy when a shop pays more
       worth: Math.max(0, ...ok.map(r => r.worth || 0)),
       missing: missing.join(' or '),
     };
@@ -207,6 +217,8 @@
     return c.textContent;
   }
 
+  const skipNote = low => (low.skipped ? `, skipping a single one at ${money(low.skipped)}` : '');
+
   async function fill(row, btn, keep) {
     const id = Number((row.querySelector('.image-wrap img').src.match(/\/(\d+)\//) || [])[1]);
     const prices = row.querySelectorAll('.price input');
@@ -218,15 +230,15 @@
     const sell = owned - keep;
     if (qty && sell < 1) return say(`You have ${owned} and keep ${keep}. Tap All to sell ${owned > 1 ? 'them' : 'it'} anyway.`, true);
 
-    const { low, worth, shop, missing } = await lookup(id);
+    const { low, cheapest, worth, shop, missing } = await lookup(id);
     const note = missing ? ` Couldn't check the ${missing}.` : '';
     const price = low ? undercutPrice(low.price, cfg) : 0;
     const shopWins = shop && shop.sell_price > price;
-    const flip = shopWins && low && low.url && low.price < shop.sell_price; // buy the cheap listing, sell it to the shop
+    const flip = shopWins && cheapest && cheapest.url && cheapest.price < shop.sell_price; // buy the cheap listing, sell it to the shop
     const links = [];
     if (shopWins && SHOPS[shop.shop]) links.push([`Go to ${shop.shop}`, SHOPS[shop.shop]]);
-    if (flip) links.push([`See the ${money(low.price)} listing`, low.url]);
-    const flipNote = flip ? ` Someone is selling ${low.qty.toLocaleString('en-US')} at ${money(low.price)}. Buying and selling to the shop makes ${money((shop.sell_price - low.price) * low.qty)}.` : '';
+    if (flip) links.push([`See the ${money(cheapest.price)} listing`, cheapest.url]);
+    const flipNote = flip ? ` Someone is selling ${cheapest.qty.toLocaleString('en-US')} at ${money(cheapest.price)}. Buying and selling to the shop makes ${money((shop.sell_price - cheapest.price) * cheapest.qty)}.` : '';
     const shopNote = shopWins ? ` ${shop.shop} buys it for ${money(shop.sell_price)}.${flipNote}` : '';
     if (!low) return say(`No price found in the places you picked.${shopNote}${note}`, true, links);
     if (price < 1) return say(`The lowest price is ${money(low.price)}. Your undercut is bigger than that.${shopNote}`, true, links);
@@ -245,7 +257,7 @@
     if (qty) setInput(qty, sell);
     delete btn.dataset.ok;
     btn.textContent = 'Filled';
-    say(`${qty ? `Selling ${sell.toLocaleString('en-US')} of ${owned.toLocaleString('en-US')} at ${money(price)}` : `${money(price)}. Tick the box to add it`}. Lowest: ${money(low.price)} (${low.from}).${note}`, !!missing);
+    say(`${qty ? `Selling ${sell.toLocaleString('en-US')} of ${owned.toLocaleString('en-US')} at ${money(price)}` : `${money(price)}. Tick the box to add it`}. Lowest: ${money(low.price)} (${low.from})${skipNote(low)}.${note}`, !!missing);
   }
 
   function button(row, label, keep) {
@@ -327,7 +339,7 @@
         const { price, why } = special ? { why: 'it has a special bonus, so price it yourself' } : reprice(old, found, cfg);
         if (why) left.push(`${names[id]}: ${why}.`);
         else if (price === old) same++;
-        else { setInput(input, price); changed.push(`${names[id]}: ${money(old)} → ${money(price)}`); }
+        else { setInput(input, price); changed.push(`${names[id]}: ${money(old)} → ${money(price)}${skipNote(found.low)}`); }
       }
     }
 
@@ -352,7 +364,7 @@
         <label><input type="checkbox" name="from" value="bazaar">Bazaars</label>
         <label><input type="checkbox" name="from" value="market">Item market</label>
         <label><input type="checkbox" name="from" value="value">Item value</label>
-        <p>Your undercut comes off the lowest price found in the places you tick.</p>
+        <p>Your undercut comes off the lowest price found in the places you tick. A single item more than 5% below the next listing is skipped.</p>
         <p class="wmbz-err" role="alert" hidden>Tick at least one.</p></fieldset>
       <label>Undercut by<span><input name="undercut" type="number" inputmode="decimal" min="0" step="any" required>
         <select name="unit" aria-label="Dollars or percent"><option>$</option><option>%</option></select></span></label>
