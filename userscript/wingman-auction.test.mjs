@@ -5,9 +5,9 @@ import { readFileSync } from 'node:fs';
 
 const mod = { exports: {} };
 new Function('module', 'document', readFileSync(new URL('./wingman-auction.user.js', import.meta.url), 'utf8'))(mod, undefined);
-const { readBonus, readBid, spec, closest, cheapestAsGood, versus, sameItem, slotOf } = mod.exports;
+const { readBonus, readBid, spec, closest, gearSummary, sameItem, slotOf } = mod.exports;
 
-const gun = (damage, accuracy, ...bonuses) => spec({ stats: { damage, accuracy, armor: null }, bonuses: bonuses.map(([title, value]) => ({ title, value })), rarity: 'yellow' });
+const gun = (damage, accuracy, ...bonuses) => spec({ stats: { damage, accuracy, armor: null }, bonuses: bonuses.map(([title, value]) => ({ title, value })) });
 
 test('bonus name and roll come out of the hover text', () => {
   assert.deepEqual(readBonus('<b>Puncture</b><br/>17% chance of ignoring armor'), { title: 'Puncture', value: 17 });
@@ -35,23 +35,12 @@ test('closest keeps the same bonus, nearest roll and stats first', () => {
   assert.deepEqual(closest(gun(64, 57), [...offers, { price: 5, spec: gun(50, 50) }], 5).map(o => o.price), [5]);
 });
 
-test('as good or better needs every bonus and stat', () => {
-  const mine = gun(64, 57, ['Puncture', 17]);
-  const offers = [
-    { price: 10, spec: gun(70, 60, ['Puncture', 16]) },
-    { price: 20, spec: gun(63, 60, ['Puncture', 20]) },
-    { price: 40, spec: gun(64, 57, ['Puncture', 17]) },
-    { price: 30, spec: gun(65, 58, ['puncture', 18]) },
-  ];
-  assert.equal(cheapestAsGood(mine, offers).price, 30);
-  assert.equal(cheapestAsGood(mine, offers.slice(0, 2)), null);
-});
-
-test('versus lists what is better and what is lacking', () => {
-  assert.deepEqual(versus(gun(64.1, 57, ['Puncture', 17], ['Warlord', 20]), gun(62, 58.5, ['puncture', 20], ['Deadeye', 27])),
-    { better: ['+2.1 damage', 'has Warlord 20'], worse: ['−1.5 accuracy', 'Puncture 17 vs 20', 'lacks Deadeye 27'] });
-  assert.deepEqual(versus(gun(64, 57), gun(64, 57)), { better: [], worse: [] });
-  assert.deepEqual(versus({ ...gun(0, 0), coverage: 30 }, { ...gun(0, 0), coverage: 45.5 }).worse, ['−15.5 coverage']);
+test('the summary against your gear says who is higher in what', () => {
+  assert.equal(gearSummary(gun(58.65, 59.87, ['Motivation', 18]), gun(67.48, 60.2, ['Double-edged', 13])),
+    'Yours has higher damage and accuracy. The bonuses are different, so that part is your call.');
+  assert.equal(gearSummary(gun(64, 57, ['Puncture', 20]), gun(62, 58, ['puncture', 17])), 'This one has higher damage and Puncture. Yours has higher accuracy.');
+  assert.equal(gearSummary(gun(64, 57), gun(64, 57)), 'Same stats and bonuses as yours.');
+  assert.equal(gearSummary({ ...gun(0, 0), coverage: 30 }, { ...gun(0, 0), coverage: 45.5 }), 'Yours has higher coverage.');
 });
 
 test('the same item needs the same stats and bonuses', () => {

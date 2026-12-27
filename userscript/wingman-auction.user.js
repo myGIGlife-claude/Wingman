@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Wingman Gear Compare
 // @namespace    ocrp.torn
-// @version      2.0.0
-// @description  Torn PDA: adds a compare button to each weapon and armor piece in the auction house and on the item market. Shows where it beats or trails the gear you have equipped, and how it stacks up against the closest matches in bazaars, on the item market and at auction.
+// @version      2.1.0
+// @description  Torn PDA: adds a compare button to each weapon and armor piece in the auction house and on the item market. Shows it side by side with the gear you have equipped, and what the closest matches cost in bazaars, on the item market and at auction.
 // @match        https://www.torn.com/amarket.php*
 // @match        https://www.torn.com/page.php?sid=ItemMarket*
 // @grant        none
@@ -36,7 +36,6 @@
   // One shape for the item on the page, equipped gear, listings and past sales.
   const spec = d => ({
     ...Object.fromEntries(STATS.map(k => [k, (d.stats && d.stats[k]) || 0])),
-    rarity: d.rarity || '',
     bonuses: (d.bonuses || []).map(b => ({ title: b.title, value: b.value })),
   });
 
@@ -60,25 +59,24 @@
       .map(o => ({ ...o, d: distance(mine, o.spec) })).sort((a, b) => a.d - b.d || a.price - b.price).slice(0, max);
   }
 
-  // Every bonus and stat at least as high as the auction item's.
-  const asGood = (mine, s) => mine.bonuses.every(b => (bonusOf(s, b.title) || { value: -1 }).value >= b.value) && STATS.every(k => s[k] >= mine[k]);
+  // Names of the stats and shared bonuses where a is higher than b.
+  const higher = (a, b) => [
+    ...[...STATS, 'coverage'].filter(k => (a[k] || 0) > (b[k] || 0)),
+    ...a.bonuses.filter(x => x.value > (bonusOf(b, x.title) || { value: Infinity }).value).map(x => x.title),
+  ];
 
-  const cheapestAsGood = (mine, offers) => offers.filter(o => o.price > 0 && asGood(mine, o.spec)).reduce((a, b) => (a && a.price <= b.price ? a : b), null);
+  const and = list => list.join(', ').replace(/, ([^,]*)$/, ' and $1');
 
-  // Where a beats b and where it falls short.
-  function versus(a, b) {
-    const better = [], worse = [];
-    for (const k of [...STATS, 'coverage']) {
-      const diff = Math.round(((a[k] || 0) - (b[k] || 0)) * 100) / 100;
-      if (diff) (diff > 0 ? better : worse).push(`${diff > 0 ? '+' : '−'}${Math.abs(diff)} ${k}`);
-    }
-    for (const x of a.bonuses) {
-      const y = bonusOf(b, x.title);
-      if (!y) better.push(`has ${bonusText(x)}`);
-      else if (x.value !== y.value) (x.value > y.value ? better : worse).push(`${x.title} ${x.value} vs ${y.value}`);
-    }
-    for (const y of b.bonuses) if (!bonusOf(a, y.title)) worse.push(`lacks ${bonusText(y)}`);
-    return { better, worse };
+  // The table against your gear, in words.
+  function gearSummary(item, worn) {
+    const up = higher(item, worn), down = higher(worn, item);
+    const differ = item.bonuses.some(b => !bonusOf(worn, b.title)) || worn.bonuses.some(b => !bonusOf(item, b.title));
+    return [
+      up.length && `This one has higher ${and(up)}.`,
+      down.length && `Yours has higher ${and(down)}.`,
+      !up.length && !down.length && (differ ? 'The stats are the same.' : 'Same stats and bonuses as yours.'),
+      differ && 'The bonuses are different, so that part is your call.',
+    ].filter(Boolean).join(' ');
   }
 
   const bonusText = b => `${b.title} ${b.value || ''}`.trim();
@@ -94,7 +92,7 @@
     return top ? PARTS[top.name] : (i.details && i.details.category) || null;
   }
 
-  if (typeof document === 'undefined') { module.exports = { readBonus, readBid, spec, closest, cheapestAsGood, versus, sameItem, slotOf }; return; }
+  if (typeof document === 'undefined') { module.exports = { readBonus, readBid, spec, closest, gearSummary, sameItem, slotOf }; return; }
 
   /* ---- data ---- */
 
@@ -219,19 +217,11 @@
     return { id, name: name.textContent.trim(), weapon: s.damage > 0, bid: readBid(bid && bid.textContent), spec: spec({ stats: s, bonuses }) };
   }
 
-  const describe = s => [
-    ...s.bonuses.map(bonusText),
-    s.damage && `${s.damage.toFixed(1)} damage`, s.accuracy && `${s.accuracy.toFixed(1)} accuracy`, s.armor && `${s.armor.toFixed(1)} armor`, s.rarity,
-  ].filter(Boolean).join(', ');
-
   const REF = onMarket ? 'this one' : 'the bid';
 
   function gap(price, bid) {
-    if (!bid) return '';
     const diff = price - bid;
-    if (!diff) return `same as ${REF}`;
-    const pct = Math.round(Math.abs(diff) / bid * 100);
-    return `${money(Math.abs(diff))} (${pct}%) ${diff > 0 ? 'above' : 'below'} ${REF}`;
+    return diff ? `${money(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than ${REF}` : `same as ${REF}`;
   }
 
   function el(tag, cls, text) {
@@ -247,23 +237,49 @@
   ui.innerHTML = '<form method="dialog"><b id="wmac-title"></b><p class="wmac-mine"></p><div class="wmac-list" role="status"></div><button>Close</button></form>';
   const $ = sel => ui.querySelector(sel);
 
-  // Green line for what a has over b, red line for what it lacks.
-  function verdict(a, b) {
-    const { better, worse } = versus(a, b);
-    if (!better.length && !worse.length) return [el('span', '', 'Same stats and bonuses')];
-    return [better.length && el('span', 'less', `Better: ${better.join(', ')}`), worse.length && el('span', 'more', `Worse: ${worse.join(', ')}`)].filter(Boolean);
+  const LABELS = { damage: 'Damage', accuracy: 'Accuracy', armor: 'Armor', coverage: 'Coverage' };
+  const num = n => (n ? String(Math.round(n * 100) / 100) : '–');
+  const bonusList = s => s.bonuses.map(bonusText).join(', ') || 'No bonus';
+
+  function table(head, rows) {
+    const t = el('table');
+    const tr = el('tr');
+    tr.append(...head.map(h => { const c = el(h ? 'th' : 'td', '', h); if (h) c.scope = 'col'; return c; }));
+    t.append(tr, ...rows);
+    return t;
   }
 
-  function offerRow(o, item) {
-    const row = el('div', 'wmac-row');
-    row.append(el('b', '', money(o.price)), el('i', item.bid && o.price < item.bid ? 'less' : 'more', gap(o.price, item.bid)), el('span', '', describe(o.spec)), ...verdict(o.spec, item.spec), el('span', '', o.from));
-    if (o.url) {
-      const a = el('a', '', 'See it');
-      a.href = `https://www.torn.com/${o.url}`;
-      a.target = '_blank'; // a new Torn PDA tab when tabs are on
-      row.append(a);
-    }
-    return row;
+  // One row per stat, the higher number marked.
+  function gearTable(item, worn) {
+    const line = (label, a, b, d) => {
+      const tr = el('tr');
+      const th = el('th', '', label);
+      th.scope = 'row';
+      tr.append(th, el('td', d > 0 ? 'up' : '', a), el('td', d < 0 ? 'up' : '', b));
+      return tr;
+    };
+    return table(['', 'This one', `Your ${worn.name}`], [
+      ...Object.keys(LABELS).filter(k => item[k] || worn.spec[k]).map(k => line(LABELS[k], num(item[k]), num(worn.spec[k]), (item[k] || 0) - (worn.spec[k] || 0))),
+      line('Bonus', bonusList(item), bonusList(worn.spec), 0),
+    ]);
+  }
+
+  // The tapped item on top, then the matches, so every column reads straight down.
+  function offerTable(item, offers) {
+    const stats = STATS.filter(k => item.spec[k]);
+    const line = (o, cls) => {
+      const tr = el('tr', cls);
+      const price = el('td');
+      const a = el(o.url ? 'a' : 'b', '', o.price ? money(o.price) : 'No price');
+      if (o.url) {
+        a.href = `https://www.torn.com/${o.url}`;
+        a.target = '_blank'; // a new Torn PDA tab when tabs are on
+      }
+      price.append(a, el('span', '', bonusList(o.spec)), el('small', '', o.from));
+      tr.append(price, ...stats.map(k => el('td', '', num(o.spec[k]))));
+      return tr;
+    };
+    return table(['Price and bonus', ...stats.map(k => LABELS[k])], [line({ price: item.bid, spec: item.spec, from: 'This one' }, 'this'), ...offers.map(o => line(o))]);
   }
 
   let run;
@@ -273,7 +289,7 @@
     const list = $('.wmac-list');
     if (!item) return;
     $('#wmac-title').textContent = item.name;
-    const head = () => { $('.wmac-mine').textContent = `This one: ${describe(item.spec)}. ${item.bid ? `${onMarket ? 'Price' : 'Bid'}: ${money(item.bid)}.` : 'No price found.'}`; };
+    const head = () => { $('.wmac-mine').textContent = item.bid ? (onMarket ? `Price: ${money(item.bid)}` : `Current bid: ${money(item.bid)} (it can still go up)`) : 'No price found.'; };
     head();
     list.textContent = 'Looking…';
     ui.showModal();
@@ -293,27 +309,26 @@
       const isThis = o => sameItem(o.spec, item.spec);
       const onSale = [...baz, ...(onMarket ? mkt.filter(o => !(o.price === item.bid && isThis(o))) : mkt)];
       const auctions = onMarket ? live : live.filter(o => !isThis(o));
-      const best = cheapestAsGood(item.spec, onSale);
       out = [];
       if (missing.length) out.push(el('p', 'wmac-warn', `Couldn't check ${missing.join(' or ')}.`));
       if (res[0].status === 'fulfilled') {
-        out.push(el('h4', '', worn ? `This one vs your equipped ${worn.name}` : 'Your equipped gear'));
-        const box = el('div', 'wmac-row');
-        if (worn) box.append(...verdict({ ...item.spec, coverage: worn.coverage }, worn.spec), el('span', '', `Yours: ${describe(worn.spec)}`));
-        else box.append(el('span', '', 'You have nothing equipped in this slot.'));
-        out.push(box);
+        out.push(el('h4', '', 'Is it better than yours?'));
+        if (worn) {
+          const mineSpec = { ...item.spec, coverage: worn.coverage };
+          out.push(el('p', 'wmac-say', gearSummary(mineSpec, worn.spec)), gearTable(mineSpec, worn));
+        } else out.push(el('p', 'wmac-say', 'You have nothing equipped in this slot.'));
       }
-      out.push(el('h4', '', 'Same item elsewhere'), el('p', 'wmac-best', best
-        ? `Cheapest on sale that's as good or better: ${money(best.price)}${item.bid ? `, ${gap(best.price, item.bid)}` : ''}.`
-        : 'Nothing found on sale that matches or beats it on every stat.'), el('p', '', 'Better and Worse below are against the one you tapped.'));
-      for (const [title, offers, none] of [
-        ['On sale now, closest first', onSale, 'No similar ones found.'],
-        ['Other auctions running now', auctions, 'No similar ones up for auction.'],
-        ['Sold at auction, closest first', sold, 'No similar ones in the last 100 sales.'],
-      ]) {
-        const near = closest(item.spec, offers, 6);
-        out.push(el('h4', '', title), ...(near.length ? near.map(o => offerRow(o, item)) : [el('p', '', none)]));
-      }
+      const groups = [
+        ['On sale now', 'on sale', onSale],
+        ['In other auctions now', '', auctions],
+        ['Already sold at auction', 'sold at auction', sold],
+      ].map(([title, label, offers]) => ({ title, label, near: closest(item.spec, offers, 4) }));
+      out.push(el('h4', '', 'Is the price good?'));
+      const says = groups.filter(g => g.label && g.near.length && g.near[0].d < 100) // 100 or more: its bonuses differ, so the price says little
+        .map(g => el('p', 'wmac-say', `Closest match ${g.label}: ${money(g.near[0].price)}${item.bid ? `, ${gap(g.near[0].price, item.bid)}` : ''}.`));
+      out.push(...(says.length ? says : [el('p', 'wmac-say', `No ${item.name} with the same bonus found on sale or in recent sales.`)]));
+      for (const g of groups) out.push(el('h5', '', g.title), g.near.length ? offerTable(item, g.near) : el('p', '', 'None like this one.'));
+      if (groups.some(g => g.near.some(o => o.url))) out.push(el('p', '', 'Closest matches come first. Tap a yellow price to see that listing.'));
     } catch (err) { out = [`${err.message}. Close this and try again.`]; }
     if (mine !== run) return;
     head();
@@ -344,18 +359,23 @@
 #wmac::backdrop{background:rgba(0,0,0,.6)}
 #wmac #wmac-title{font-size:18px}
 #wmac p{margin:4px 0 10px;color:#b5ae98}
-#wmac .wmac-best{color:#ede7d3;font-weight:bold}
+#wmac .wmac-say{color:#ede7d3;font-size:15px}
 #wmac .wmac-warn{color:#ff8f75}
-#wmac h4{margin:14px 0 4px;font-size:15px;color:#ffb627}
+#wmac h4{margin:18px 0 4px;font-size:17px;color:#ffb627}
+#wmac h5{margin:14px 0 2px;font-size:14px;color:#ede7d3}
 #wmac .wmac-list{max-height:62vh;overflow:auto;margin-bottom:14px}
-#wmac .wmac-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;padding:8px 0;border-top:1px solid #2d2b22}
-#wmac .wmac-row b{font-size:16px}
-#wmac .wmac-row i{font-style:normal;color:#ff8f75}
-#wmac .wmac-row i.less{color:#b5e35c}
-#wmac .wmac-row span{width:100%;color:#b5ae98}
-#wmac .wmac-row span.less{color:#b5e35c}
-#wmac .wmac-row span.more{color:#ff8f75}
-#wmac .wmac-row a{display:flex;align-items:center;min-height:44px;margin-top:4px;padding:0 14px;box-sizing:border-box;font-weight:bold;color:#ffb627;border:1px solid #ffb627;border-radius:4px;text-decoration:none}
+#wmac table{width:100%;font-size:14px;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#wmac th,#wmac td{padding:8px 8px 8px 0;border-top:1px solid #2d2b22;text-align:left;vertical-align:top;color:#ede7d3;font-weight:normal}
+#wmac th{color:#b5ae98}
+#wmac tr:first-child>*{border-top:0;font-size:13px}
+#wmac td.up{color:#b5e35c;font-weight:bold}
+#wmac td.up::after{content:" ▲"}
+#wmac tr.this td{background:#2d2b22}
+#wmac tr.this td:first-child{box-shadow:-6px 0 #2d2b22}
+#wmac td b,#wmac td a{font-weight:bold}
+#wmac td a{display:block;margin:-8px 0 0;padding:8px 0 0;color:#ffb627;text-decoration:underline}
+#wmac td span,#wmac td small{display:block}
+#wmac td small{font-size:12px;color:#b5ae98}
 #wmac form>button{width:100%;height:44px;font:bold 14px/1 Arial,sans-serif;color:#17160f;background:#ffb627;border:0;border-radius:4px;cursor:pointer}`;
   document.head.appendChild(style);
   document.body.appendChild(ui);
