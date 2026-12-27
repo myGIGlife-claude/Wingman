@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Wingman Bazaar
 // @namespace    ocrp.torn
-// @version      1.3.0
-// @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), undercuts it by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more, with links to the shop and to the cheap listing. You check it and tap Torn's own button.
+// @version      1.4.0
+// @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), undercuts it by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more, with links to the shop and to the cheap listing. Shop deals lists everything selling in bazaars for less than a city shop pays. You check it and tap Torn's own button.
 // @match        https://www.torn.com/bazaar.php*
 // @grant        none
 // @run-at       document-end
@@ -38,6 +38,14 @@
   const bestShop = shops => shops.filter(s => s.country === 'Torn' && s.sell_price > 0)
     .reduce((a, b) => (a && a.sell_price >= b.sell_price ? a : b), null);
 
+  // Items whose cheapest bazaar price is below what a city shop pays, best gain first.
+  function shopDeals(bazaarItems, tornItems) {
+    const low = new Map(bazaarItems.map(i => [i.item_id, i.lowest_price]));
+    return tornItems.map(i => ({ id: i.id, name: i.name, low: low.get(i.id), shop: bestShop(i.value.shops) }))
+      .filter(d => d.low > 0 && d.shop && d.shop.sell_price > d.low)
+      .sort((a, b) => (b.shop.sell_price - b.low) - (a.shop.sell_price - a.low));
+  }
+
   function undercutPrice(price, cfg) {
     return Math.floor(cfg.unit === '%' ? price * (100 - cfg.undercut) / 100 : price - cfg.undercut);
   }
@@ -61,7 +69,7 @@
     };
   }
 
-  if (typeof document === 'undefined') { module.exports = { lowest, bestShop, undercutPrice, ownedCount, cleanCfg }; return; }
+  if (typeof document === 'undefined') { module.exports = { lowest, bestShop, shopDeals, undercutPrice, ownedCount, cleanCfg }; return; }
 
   /* ---- data ---- */
 
@@ -215,22 +223,21 @@
       (info || name).classList.add('wmbz-host');
       (info || name).append(box);
     }
-    placeLink();
+    placeLinks();
   }
 
-  // Settings link sits in Torn's "Add items to your Bazaar" title bar, or above the list if that bar is gone.
-  function placeLink() {
+  // These links sit in Torn's "Add items to your Bazaar" title bar, or above the list if that bar is gone.
+  function placeLinks() {
     const shown = document.querySelector('.wmbz-btns');
-    if (!shown) return link.remove();
-    if (link.isConnected) return;
+    if (!shown) return links.remove();
+    if (links.isConnected) return;
     const bar = [...document.querySelectorAll('.title-black')].find(e => /add items to your bazaar/i.test(e.textContent));
-    if (bar) bar.append(link); else shown.closest('ul').before(link);
+    if (bar) bar.append(links); else shown.closest('ul').before(links);
   }
 
-  const link = document.createElement('button');
-  link.type = 'button';
-  link.className = 'wmbz-link';
-  link.textContent = '⚙ Settings';
+  const links = document.createElement('span');
+  links.className = 'wmbz-top';
+  links.innerHTML = '<button type="button">Shop deals</button><button type="button">⚙ Settings</button>';
 
   const ui = document.createElement('div');
   ui.id = 'wmbz';
@@ -246,23 +253,71 @@
         <select name="unit" aria-label="Dollars or percent"><option>$</option><option>%</option></select></span></label>
       <label>Keep this many of each item<input name="keep" type="number" inputmode="numeric" min="0" step="1" required></label>
       <p>Fill keeps this many. All sells every one.</p>
-      <button>Save</button></form></dialog>`;
+      <button>Save</button></form></dialog>
+    <dialog class="wmbz-deals" aria-label="Shop deals"><form method="dialog">
+      <b>Shop deals</b>
+      <p>Bazaar items that cost less than a Torn City shop pays. Tap one to see who is selling it.</p>
+      <div class="wmbz-list"></div>
+      <button>Close</button></form></dialog>`;
   const $ = sel => ui.querySelector(sel);
 
   const msg = $('.wmbz-msg');
   let tapped = null;
+  function linkTo([label, path]) {
+    const a = document.createElement('a');
+    a.href = `https://www.torn.com/${path}`;
+    a.target = '_blank'; // a new Torn PDA tab when tabs are on, so what you filled in stays
+    a.textContent = label;
+    return a;
+  }
+
+  async function showDeals() {
+    const list = $('.wmbz-list');
+    list.textContent = 'Looking…';
+    $('.wmbz-deals').showModal();
+    try {
+      const [b, t] = await Promise.all([getJSON('https://weav3r.dev/api/marketplace'), torn('torn/items')]);
+      if (!Array.isArray(b.items)) throw new Error('Bazaar prices unavailable');
+      const deals = shopDeals(b.items, t.items);
+      list.replaceChildren(...deals.map(dealRow));
+      if (!deals.length) list.textContent = 'Nothing is selling below shop price right now.';
+    } catch (err) { list.textContent = `${err.message}. Close this and try again.`; }
+  }
+
+  function dealRow(d) {
+    const row = document.createElement('div');
+    const btn = document.createElement('button');
+    const pays = d.shop.sell_price;
+    btn.type = 'button';
+    btn.innerHTML = '<b></b><i></i><span></span>';
+    btn.children[0].textContent = d.name;
+    btn.children[1].textContent = `+${money(pays - d.low)} each`;
+    btn.children[2].textContent = `${money(d.low)} in a bazaar, ${money(pays)} at ${d.shop.shop}`;
+    const out = document.createElement('div');
+    out.className = 'wmbz-links';
+    out.setAttribute('role', 'status');
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      out.textContent = 'Looking…';
+      try {
+        const cheap = (await FETCH.bazaar(d.id)).offers.filter(o => o.price > 0 && o.price < pays).slice(0, 5);
+        if (cheap.length) {
+          out.replaceChildren(...cheap.map(o => linkTo([`Buy ${o.qty.toLocaleString('en-US')} at ${money(o.price)}, make ${money((pays - o.price) * o.qty)}`, o.url])));
+          if (SHOPS[d.shop.shop]) out.append(linkTo([`Go to ${d.shop.shop}`, SHOPS[d.shop.shop]]));
+        } else out.textContent = 'Gone. Someone else got there first.';
+      } catch (err) { out.textContent = `${err.message}. Try again.`; }
+      btn.disabled = false;
+    });
+    row.append(btn, out);
+    return row;
+  }
+
   let hideMs = 8000;
   const hideLater = () => { clearTimeout(say.timer); say.timer = setTimeout(() => { msg.hidden = true; }, hideMs); };
 
   function say(text, warn, links = []) {
     $('[role=status]').textContent = text;
-    $('.wmbz-links').replaceChildren(...links.map(([label, path]) => {
-      const a = document.createElement('a');
-      a.href = `https://www.torn.com/${path}`;
-      a.target = '_blank'; // a new Torn PDA tab when tabs are on, so what you filled in stays
-      a.textContent = label;
-      return a;
-    }));
+    $('.wmbz-links').replaceChildren(...links.map(linkTo));
     hideMs = links.length ? 30000 : 8000;
     msg.classList.toggle('warn', !!warn);
     msg.hidden = false;
@@ -308,7 +363,9 @@
 .wmbz-btns button{min-width:48px;height:30px;padding:0 8px}
 .wmbz-btns button+button{color:#ffb627;background:#17160f;box-shadow:inset 0 0 0 1px #ffb627}
 .wmbz-btns button:disabled{opacity:.6}
-.wmbz-link{float:right;min-height:32px;padding:0 10px;font:bold 13px/1.2 Arial,sans-serif;color:#74c0fc;background:none;border:0;cursor:pointer}
+.wmbz-top{float:right;white-space:nowrap}
+.wmbz-top button{min-height:32px;padding:0 6px;font:bold 13px/1.2 Arial,sans-serif;color:#74c0fc;background:none;border:0;cursor:pointer}
+@media (max-width:480px){.wmbz-top button{padding:0 4px;font-size:12px}}
 #wmbz{font:14px/1.4 Arial,sans-serif;color:#ede7d3}
 #wmbz [hidden]{display:none!important}
 #wmbz .wmbz-msg{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:99999;box-sizing:border-box;width:min(480px,calc(100vw - 24px));display:flex;align-items:center;gap:8px;padding:12px 6px 12px 16px;font-size:18px;background:#17160f;border:1px solid #57523f;border-left:5px solid #b5e35c;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.6);cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -316,7 +373,7 @@
 #wmbz .wmbz-body{flex:1;min-width:0}
 #wmbz .wmbz-links{display:flex;flex-wrap:wrap;gap:8px}
 #wmbz .wmbz-links a{display:flex;align-items:center;min-height:44px;margin-top:10px;padding:0 12px;box-sizing:border-box;font:bold 15px/1.2 Arial,sans-serif;color:#17160f;background:#ffb627;border-radius:4px;text-decoration:none}
-#wmbz .wmbz-links a+a{color:#ffb627;background:none;box-shadow:inset 0 0 0 1px #ffb627}
+#wmbz .wmbz-msg a+a,#wmbz .wmbz-list a:last-child{color:#ffb627;background:none;box-shadow:inset 0 0 0 1px #ffb627}
 #wmbz .wmbz-msg button{flex:none;width:44px;height:44px;font-size:18px;color:inherit;background:none;border:0;cursor:pointer}
 #wmbz dialog{width:min(340px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;margin:auto;padding:16px;color:#ede7d3;background:#17160f;border:1px solid #2d2b22;border-radius:6px}
 #wmbz dialog::backdrop{background:rgba(0,0,0,.6)}
@@ -330,11 +387,20 @@
 #wmbz input,#wmbz select{box-sizing:border-box;width:100%;height:44px;margin-top:4px;padding:0 10px;font-size:16px;color:#17160f;background:#fff;border:0;border-radius:4px}
 #wmbz input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:#ffb627}
 #wmbz select{width:72px;flex:none}
-#wmbz form button{width:100%;height:44px}`;
+#wmbz form button{width:100%;height:44px}
+#wmbz .wmbz-deals{width:min(480px,calc(100vw - 24px))}
+#wmbz .wmbz-deals b{font-size:16px}
+#wmbz .wmbz-list{max-height:55vh;overflow:auto;margin-bottom:14px}
+#wmbz .wmbz-list>div{padding:4px 0 10px;border-top:1px solid #2d2b22}
+#wmbz .wmbz-list button{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;height:auto;min-height:44px;padding:8px 0;font:14px/1.3 Arial,sans-serif;text-align:left;color:#ede7d3;background:none}
+#wmbz .wmbz-list i{font-style:normal;font-weight:bold;color:#b5e35c}
+#wmbz .wmbz-list span{width:100%;color:#b5ae98}
+#wmbz .wmbz-list a{margin-top:4px}`;
   document.head.appendChild(style);
   document.body.appendChild(ui);
 
-  link.addEventListener('click', e => {
+  links.firstChild.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); showDeals(); });
+  links.lastChild.addEventListener('click', e => {
     e.preventDefault();
     e.stopPropagation();
     for (const k of Object.keys(DEFAULTS)) $(`[name=${k}]`).value = cfg[k];

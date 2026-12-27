@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 const mod = { exports: {} };
 new Function('module', 'document', readFileSync(new URL('./wingman-bazaar.user.js', import.meta.url), 'utf8'))(mod, undefined);
-const { lowest, bestShop, undercutPrice, ownedCount, cleanCfg } = mod.exports;
+const { lowest, bestShop, shopDeals, undercutPrice, ownedCount, cleanCfg } = mod.exports;
 
 test('lowest price wins, whichever place it came from', () => {
   assert.equal(lowest([{ price: 900, from: 'item market' }, { price: 850, from: 'bazaar' }]).from, 'bazaar');
@@ -17,6 +17,12 @@ test('best shop is the top payer in Torn City only', () => {
   const shop = (country, name, sell_price) => ({ country, shop: name, sell_price });
   assert.equal(bestShop([shop('Mexico', 'Arms Dealer', 3150), shop('Torn', 'Pawn Shop', 2000), shop('Torn', "Big Al's Gun Shop", 3000)]).shop, "Big Al's Gun Shop");
   assert.equal(bestShop([shop('Japan', 'Black Market', 705363), shop('Torn', 'Docks', null)]), null);
+});
+
+test('shop deals keep only items cheaper than a city shop pays, best gain first', () => {
+  const item = (id, sell_price, country = 'Torn') => ({ id, name: `i${id}`, value: { shops: [{ country, shop: 'Docks', sell_price }] } });
+  const bazaar = [[1, 90], [2, 500], [3, 100], [4, null], [5, 10]].map(([item_id, lowest_price]) => ({ item_id, lowest_price }));
+  assert.deepEqual(shopDeals(bazaar, [item(1, 100), item(2, 1000), item(3, 100), item(4, 50), item(5, 99, 'Japan'), item(6, 70)]).map(d => d.id), [2, 1]);
 });
 
 test('undercut in dollars and percent', () => {
