@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Wingman Bazaar
 // @namespace    ocrp.torn
-// @version      1.7.0
-// @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), undercuts it by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more, with links to the shop and to the cheap listing. Shop deals lists everything selling in bazaars for less than a city shop pays. Sell to shops lists your own items that a city shop pays more for, and every shop page shows what to sell there. You check it and tap Torn's own button.
+// @version      1.8.0
+// @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), undercuts it by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more, with links to the shop and to the cheap listing. Shop deals lists everything selling in bazaars for less than a city shop pays. Sell to shops lists your own items that a city shop pays more for, and every shop page shows what to sell there. Update prices on "Manage your Bazaar" reprices what you already have listed. You check it and tap Torn's own button.
 // @match        https://www.torn.com/bazaar.php*
 // @match        https://www.torn.com/shops.php*
 // @match        https://www.torn.com/bigalgunshop.php*
@@ -41,6 +41,8 @@
 
   /* ---- rules (tested in wingman-bazaar.test.mjs) ---- */
 
+  const money = n => '$' + n.toLocaleString('en-US');
+
   const lowest = offers => offers.filter(o => o.price > 0).reduce((a, b) => (a && a.price <= b.price ? a : b), null);
 
   // Best-paying shop in Torn City. Overseas shops are left out: the item is in your hands here.
@@ -57,6 +59,18 @@
 
   function undercutPrice(price, cfg) {
     return Math.floor(cfg.unit === '%' ? price * (100 - cfg.undercut) / 100 : price - cfg.undercut);
+  }
+
+  // New price for something already in your bazaar, or why to leave it alone.
+  function reprice(now, { low, worth, shop, missing }, cfg) {
+    if (missing) return { why: `couldn't check the ${missing}` };
+    if (!low) return { why: 'no price found in the places you picked' };
+    const price = undercutPrice(low.price, cfg);
+    if (price < 1) return { why: `your undercut is bigger than the lowest price, ${money(low.price)}` };
+    if (shop && shop.sell_price > price) return { why: `${shop.shop} pays ${money(shop.sell_price)}, and you'd get ${money(price)} here` };
+    if (price < worth / 2) return { why: `${money(price)} is under half the market value of ${money(worth)}` };
+    if (price < now / 2) return { why: `${money(price)} is under half of your price now` }; // often a special weapon or armor
+    return { price };
   }
 
   // Your items that a city shop pays more for than you'd get in your bazaar, best total first.
@@ -106,7 +120,7 @@
     };
   }
 
-  if (typeof document === 'undefined') { module.exports = { lowest, bestShop, shopDeals, shopSales, justSold, shopAt, sellHere, undercutPrice, ownedCount, cleanCfg }; return; }
+  if (typeof document === 'undefined') { module.exports = { lowest, bestShop, shopDeals, shopSales, justSold, shopAt, sellHere, reprice, undercutPrice, ownedCount, cleanCfg }; return; }
 
   /* ---- data ---- */
 
@@ -181,10 +195,9 @@
 
   /* ---- page ---- */
 
-  const money = n => '$' + n.toLocaleString('en-US');
-
   function setInput(el, value) {
-    el.value = String(value);
+    // The page's own setter: Torn's Manage page (React) ignores a plain el.value = x.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, String(value));
     for (const type of ['input', 'keyup', 'change']) el.dispatchEvent(new Event(type, { bubbles: true }));
   }
 
@@ -269,18 +282,67 @@
     placeLinks();
   }
 
-  // These links sit in Torn's "Add items to your Bazaar" title bar, or above the list if that bar is gone.
+  // These links sit in the title bar of "Add items to your Bazaar" or "Manage your Bazaar", or above the list if that bar is gone.
   function placeLinks() {
-    const shown = document.querySelector('.wmbz-btns');
-    if (!shown) return links.remove();
+    const adding = document.querySelector('.wmbz-btns');
+    const title = adding ? /add items to your bazaar/i : /^\s*manage your bazaar/i;
+    const bar = [...document.querySelectorAll(adding ? '.title-black' : '[role="heading"], [class*="title"], [class*="panelHeader"]')]
+      .filter(e => title.test(e.textContent)).pop(); // the innermost one
+    const list = adding ? adding.closest('ul') : location.hash.startsWith('#/manage') && listed().length && document.querySelector('#bazaarRoot');
+    if (!bar && !list) return links.remove();
+    links.classList.toggle('wmbz-manage', !adding);
     if (links.isConnected) return;
-    const bar = [...document.querySelectorAll('.title-black')].find(e => /add items to your bazaar/i.test(e.textContent));
-    if (bar) bar.append(links); else shown.closest('ul').before(links);
+    if (bar) bar.append(links); else list.before(links);
+  }
+
+  // Price boxes on "Manage your Bazaar", each with its item number. Torn loads more rows as you scroll.
+  function listed() {
+    return [...document.querySelectorAll('[class*="price___"] input:not([type="hidden"])')].flatMap(input => {
+      let row = input.parentElement;
+      while (row && !row.querySelector('img[src*="/items/"]')) row = row.parentElement;
+      const ids = new Set([...(row ? row.querySelectorAll('img[src*="/items/"]') : [])].map(i => Number((i.src.match(/\/items\/(\d+)\//) || [])[1])));
+      const [id] = ids;
+      return ids.size === 1 && id ? [{ id, input, row }] : []; // more than one item means we climbed past the row
+    });
+  }
+
+  async function updatePrices(btn) {
+    if (!listed().length) return say("Couldn't find any prices here. Torn may have changed the page.", true);
+    const [all, me] = await Promise.all([torn('torn/items'), torn('user/basic')]);
+    myId = me.profile.id; // without it you'd undercut yourself
+    const names = {};
+    for (const i of all.items) { names[i.id] = i.name; items[i.id] = Promise.resolve(i.value); }
+
+    const seen = new Set(), changed = [], left = [];
+    let same = 0, next;
+    while ((next = listed().find(l => !seen.has(l.id)))) {
+      const { id } = next;
+      seen.add(id);
+      btn.textContent = `${seen.size} of ${new Set([...seen, ...listed().map(l => l.id)]).size}`;
+      // One item a second stays under Torn's limit of 100 calls a minute.
+      const [found] = await Promise.all([lookup(id).catch(err => ({ missing: `price (${err.message})` })), new Promise(ok => setTimeout(ok, 1000))]);
+      for (const { input, row } of listed().filter(l => l.id === id)) { // looked up again: Torn may have redrawn the rows
+        const old = Number(input.value.replace(/[^\d]/g, ''));
+        const special = row.querySelector('[class*="glow-"], [class*="bonus-attachment-"]:not([class*="blank"])');
+        const { price, why } = special ? { why: 'it has a special bonus, so price it yourself' } : reprice(old, found, cfg);
+        if (why) left.push(`${names[id]}: ${why}.`);
+        else if (price === old) same++;
+        else { setInput(input, price); changed.push(`${names[id]}: ${money(old)} → ${money(price)}`); }
+      }
+    }
+
+    const line = text => { const p = document.createElement('p'); p.textContent = text; return p; };
+    const head = text => { const b = document.createElement('b'); b.textContent = text; return b; };
+    showList('Update prices', `${changed.length ? "Nothing is saved yet. Check the new prices, then tap Torn's Save Changes." : 'No prices changed.'}${same ? ` Already right: ${same}.` : ''} If your list is long, scroll to the bottom so Torn loads all of it, then update again.`,
+      'Every price is already right.', async () => [
+        ...(changed.length ? [head(`Changed (${changed.length})`), ...changed.map(line)] : []),
+        ...(left.length ? [head(`Left alone (${left.length})`), ...left.map(line)] : []),
+      ]);
   }
 
   const links = document.createElement('span');
   links.className = 'wmbz-top';
-  links.innerHTML = '<button type="button"><span>Shop </span>deals</button><button type="button" aria-label="Sell to shops">Sell<i> to shops</i></button><button type="button" aria-label="Settings">⚙<span> Settings</span></button>';
+  links.innerHTML = '<button type="button"><span>Shop </span>deals</button><button type="button" aria-label="Sell to shops">Sell<i> to shops</i></button><button type="button">Update prices</button><button type="button" aria-label="Settings">⚙<span> Settings</span></button>';
 
   const ui = document.createElement('div');
   ui.id = 'wmbz';
@@ -543,6 +605,9 @@
 .wmbz-top i{font-style:normal}
 .wmbz-top{float:right;white-space:nowrap}
 .wmbz-top button{display:inline-block;min-width:32px;min-height:32px;padding:0 6px;font:bold 13px/1.2 Arial,sans-serif;color:#74c0fc;background:none;border:0;cursor:pointer}
+.wmbz-top:not(.wmbz-manage) button:nth-child(3),.wmbz-manage button:nth-child(-n+2){display:none}
+.wmbz-manage{display:flex;align-items:center;height:1lh}
+.wmbz-manage button:nth-child(3){color:#17160f;background:#ffb627;border-radius:4px;padding:0 10px}
 @media (max-width:480px){.wmbz-top button{padding:0 4px;font-size:12px}.wmbz-top span{display:none}.wmbz-top button:first-letter{text-transform:uppercase}}
 @media (max-width:380px){.wmbz-top i{display:none}}
 #wmbz{font:14px/1.4 Arial,sans-serif;color:#ede7d3}
@@ -595,6 +660,16 @@
   }
 
   [showDeals, showSales].forEach((show, i) => links.children[i].addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); show(); }));
+  links.children[2].addEventListener('click', async e => {
+    e.preventDefault();
+    e.stopPropagation();
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = '…';
+    try { await updatePrices(btn); } catch (err) { say(`${err.message}. Try again.`, true); }
+    btn.textContent = 'Update prices';
+    btn.disabled = false;
+  });
   links.lastChild.addEventListener('click', e => {
     e.preventDefault();
     e.stopPropagation();

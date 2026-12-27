@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 const mod = { exports: {} };
 new Function('module', 'document', readFileSync(new URL('./wingman-bazaar.user.js', import.meta.url), 'utf8'))(mod, undefined);
-const { lowest, bestShop, shopDeals, shopSales, justSold, shopAt, sellHere, undercutPrice, ownedCount, cleanCfg } = mod.exports;
+const { lowest, bestShop, shopDeals, shopSales, justSold, shopAt, sellHere, reprice, undercutPrice, ownedCount, cleanCfg } = mod.exports;
 
 test('lowest price wins, whichever place it came from', () => {
   assert.equal(lowest([{ price: 900, from: 'item market' }, { price: 850, from: 'bazaar' }]).from, 'bazaar');
@@ -74,4 +74,17 @@ test('bad settings fall back to safe ones', () => {
   assert.deepEqual(cleanCfg({}), { undercut: 1, unit: '$', keep: 1, from });
   assert.deepEqual(cleanCfg({ undercut: '2.5', unit: '%', keep: '0', from: ['value', 'junk'] }), { undercut: 2.5, unit: '%', keep: 0, from: ['value'] });
   assert.deepEqual(cleanCfg({ undercut: '150', unit: '%', keep: '-3', from: [] }), { undercut: 1, unit: '%', keep: 1, from });
+});
+
+test('updating a listed price undercuts the lowest, and leaves risky ones alone', () => {
+  const cfg = { undercut: 1, unit: '$' };
+  const found = { low: { price: 1000 }, worth: 1100, shop: null, missing: '' };
+  assert.deepEqual(reprice(1200, found, cfg), { price: 999 });
+  assert.deepEqual(reprice(500, found, cfg), { price: 999 }); // goes up too
+  assert.match(reprice(1200, { ...found, missing: 'bazaar price' }, cfg).why, /couldn't check/);
+  assert.match(reprice(1200, { ...found, low: null }, cfg).why, /no price/);
+  assert.match(reprice(1200, found, { undercut: 5000, unit: '$' }).why, /undercut is bigger/);
+  assert.match(reprice(1200, { ...found, shop: { shop: 'Docks', sell_price: 1000 } }, cfg).why, /Docks pays/);
+  assert.match(reprice(1200, { ...found, worth: 5000 }, cfg).why, /market value/);
+  assert.match(reprice(90000, found, cfg).why, /your price now/);
 });
