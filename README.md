@@ -205,6 +205,8 @@ In Torn PDA, add `userscript/wingman.user.js` as a user script. It pre-fills the
 
 `userscript/wingman-bazaar.user.js` is a separate script for selling. On Torn's "Add items to your bazaar" page it puts **Fill** and **All** buttons on each item. Both find the lowest price in the places you pick (other players' bazaars from weav3r.dev, the item market, the item value) and take off your undercut in $ or %. Fill enters every copy except the number you keep; All enters every copy. If a shop in Torn City pays more than that price, it names the shop and what it pays, and needs a second tap to fill anyway. The message links to that shop and, when someone is selling below the shop's price, to that listing. **Shop deals** in the title bar lists every item selling in bazaars for less than a Torn City shop pays; tap one to see the sellers. **Sell to shops** checks your own inventory (Torn's API) and lists what a Torn City shop pays more for than your bazaar would, best total first; tap one to check the live price and get the shop link. You do the buying and selling yourself. Change this with the ⚙ Settings link in the page's title bar. You still tap Torn's own button to add the items.
 
+`userscript/wingman-auction.user.js` (Wingman Auction Item Compare) puts a **Compare prices** button on each weapon and armor piece in the auction house. It shows the closest matches (same item and bonus, nearest bonus roll and stats) on sale in bazaars and on the item market, what similar ones sold for at auction, and how far each price is from the current bid. It never bids or buys.
+
 ## Using it
 
 | You see | It means | What you do |
