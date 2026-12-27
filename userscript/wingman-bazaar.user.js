@@ -1,9 +1,11 @@
 // ==UserScript==
 // @name         Wingman Bazaar
 // @namespace    ocrp.torn
-// @version      1.5.1
-// @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), undercuts it by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more, with links to the shop and to the cheap listing. Shop deals lists everything selling in bazaars for less than a city shop pays. Sell to shops lists your own items that a city shop pays more for. You check it and tap Torn's own button.
+// @version      1.6.0
+// @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), undercuts it by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more, with links to the shop and to the cheap listing. Shop deals lists everything selling in bazaars for less than a city shop pays. Sell to shops lists your own items that a city shop pays more for, and the list follows you into the shop. You check it and tap Torn's own button.
 // @match        https://www.torn.com/bazaar.php*
+// @match        https://www.torn.com/shops.php*
+// @match        https://www.torn.com/bigalgunshop.php*
 // @grant        none
 // @run-at       document-end
 // ==/UserScript==
@@ -20,7 +22,9 @@
   const PDA_KEY = '###PDA-APIKEY###'; // Torn PDA swaps this for your key. Keep it the only copy of that text in the file.
   const STORE = 'wmbz:cfg';
   const SPOT = 'wmbz:spot';
-  const WENT = 'wmbz:went'; // item id -> when you tapped its shop link, in seconds
+  const WENT = 'wmbz:went'; // item id -> when you sold it to a shop, in seconds
+  const SALES = 'wmbz:sales'; // the last Sell to shops list, for the shop pages
+  const REOPEN = 'wmbz:reopen'; // when you were last in a shop with that list, in seconds
   const DEFAULTS = { undercut: 1, unit: '$', keep: 1 };
   const SOURCES = { bazaar: 'bazaar', market: 'item market', value: 'item value' };
   const SHOPS = {
@@ -70,9 +74,18 @@
       .sort((a, b) => (b.shop.sell_price - b.here) * b.qty - (a.shop.sell_price - a.here) * a.qty);
   }
 
-  // Torn's item list can be 15 minutes old, so an item you just took to a shop would still show.
-  // Hold it back until the list is newer than that trip, plus 2 minutes to do the selling.
+  // Torn's item list can be 15 minutes old, so an item you just sold would still show.
+  // Hold it back until the list is newer than the sale, plus 2 minutes to be safe.
   const justSold = (o, went) => went[o.id] > 0 && o.seen < went[o.id] + 120;
+
+  // Which city shop this page is, or undefined.
+  const shopAt = url => Object.keys(SHOPS).find(name => {
+    const here = new URL(url), shop = new URL(SHOPS[name], here);
+    return here.pathname === shop.pathname && here.searchParams.get('step') === shop.searchParams.get('step');
+  });
+
+  // What is left to sell in this shop from a list made in the last hour.
+  const sellHere = (saved, shop, went, now) => (saved && now - saved.at < 3600 ? saved.items.filter(i => i.shop === shop && !(went[i.id] >= saved.at)) : []);
 
   // Phones show "x12 Xanax", wide screens "Xanax x12". No count shown means one.
   function ownedCount(text) {
@@ -93,7 +106,7 @@
     };
   }
 
-  if (typeof document === 'undefined') { module.exports = { lowest, bestShop, shopDeals, shopSales, justSold, undercutPrice, ownedCount, cleanCfg }; return; }
+  if (typeof document === 'undefined') { module.exports = { lowest, bestShop, shopDeals, shopSales, justSold, shopAt, sellHere, undercutPrice, ownedCount, cleanCfg }; return; }
 
   /* ---- data ---- */
 
@@ -306,7 +319,7 @@
     $('#wmbz-title').textContent = title;
     $('.wmbz-deals p').textContent = intro;
     list.textContent = 'Looking…';
-    $('.wmbz-deals').showModal();
+    if (!$('.wmbz-deals').open) $('.wmbz-deals').showModal();
     const run = showList.run = {}; // a slow answer must not land in a list opened later
     let rows;
     try {
@@ -320,23 +333,27 @@
   const showDeals = () => showList('Shop deals', 'Bazaar items that cost less than a Torn City shop pays. Tap one to see who is selling it.',
     'Nothing is selling below shop price right now.', { rows: (b, t) => shopDeals(b, t).map(dealRow) });
 
-  const showSales = () => showList('Sell to shops', "Your items that a Torn City shop pays more for than you'd get in your bazaar. Tap one to check today's price and go to the shop. Weapons and armor with a special bonus can be worth much more, so check those first. Torn updates your item list about every 15 minutes, so something you just sold elsewhere can still show.",
+  const showSales = () => showList('Sell to shops', "Your items that a Torn City shop pays more for than you'd get in your bazaar. Tap one to check today's price and go to the shop, where this list shows everything to sell there. Weapons and armor with a special bonus can be worth much more, so check those first. Torn updates your item list about every 15 minutes, so something you just sold elsewhere can still show.",
     'No shop pays more for anything you have right now.', {
       fetch: () => Promise.all(INVENTORY.map(c => inventory(c))),
       rows: (b, t, mine) => {
         const went = loadWent();
         const [held, sales] = [true, false].map(h => shopSales(mine.flat().filter(o => justSold(o, went) === h), b, t, cfg));
+        store(SALES, { at: now(), back: location.href, items: sales.map(d => ({ id: d.id, name: d.name, qty: d.qty, pays: d.shop.sell_price, gain: (d.shop.sell_price - d.here) * d.qty, shop: d.shop.shop })) });
         const rows = sales.map(saleRow);
         if (held.length) {
           const p = document.createElement('p');
-          p.textContent = `Hidden because you just took them to a shop: ${held.map(d => d.name).join(', ')}. Any you still have come back when Torn updates your list, in about 15 minutes.`;
+          p.textContent = `Hidden because you just sold them: ${held.map(d => d.name).join(', ')}. Any you still have come back when Torn updates your list, in about 15 minutes.`;
           rows.push(p);
         }
         return rows;
       },
     });
 
-  function loadWent() { try { return JSON.parse(localStorage.getItem(WENT)) || {}; } catch (e) { return {}; } }
+  const now = () => Math.floor(Date.now() / 1000);
+  function load(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
+  function store(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* the lists just won't remember it */ } }
+  const loadWent = () => load(WENT) || {};
 
   function listRow(name, gain, detail, open) {
     const row = document.createElement('div');
@@ -375,14 +392,76 @@
       const price = low ? undercutPrice(low.price, cfg) : 0;
       const note = missing ? ` Couldn't check the ${missing}.` : '';
       if (price >= pays) return [`Keep it for your bazaar: you'd get ${money(price)} each there now.${note}`];
-      const now = price < 1 ? 'No bazaar price to compare right now.' : `You'd get ${money(price)} each in your bazaar now.`;
+      const today = price < 1 ? 'No bazaar price to compare right now.' : `You'd get ${money(price)} each in your bazaar now.`;
       const careful = worth > pays ? ` The market value is ${money(worth)}, so waiting for a buyer could pay more.` : '';
-      const go = shopLink(d.shop);
-      go.forEach(a => a.addEventListener('click', () => {
-        try { localStorage.setItem(WENT, JSON.stringify({ ...loadWent(), [d.id]: Math.floor(Date.now() / 1000) })); } catch (e) { /* it just stays listed */ }
-      }));
-      return [`${now}${careful}${note}`, ...go];
+      return [`${today}${careful}${note}`, ...shopLink(d.shop)];
     });
+  }
+
+  // On a shop's own page: what to sell there, and the way back to the full list.
+  function shopPanel(shop) {
+    const saved = load(SALES);
+    if (!sellHere(saved, shop, loadWent(), now()).length) return;
+    store(REOPEN, now());
+    const panel = document.createElement('section');
+    panel.className = 'wmbz-shop';
+    panel.setAttribute('aria-label', 'Sell here');
+    panel.innerHTML = '<button type="button" class="wmbz-head" aria-expanded="true"></button><div class="wmbz-list"></div><div class="wmbz-links"><a>Back to my list</a></div>';
+    const [head, list, foot] = panel.children;
+    foot.firstChild.href = saved.back; // same tab: the bazaar reopens the list
+    head.addEventListener('click', () => {
+      list.hidden = !list.hidden;
+      head.setAttribute('aria-expanded', String(!list.hidden));
+    });
+    const sold = ids => { store(WENT, { ...loadWent(), ...Object.fromEntries(ids.map(id => [id, now()])) }); draw(); };
+
+    function draw() {
+      const left = sellHere(saved, shop, loadWent(), saved.at); // stays up for the whole visit
+      head.textContent = left.length ? `Sell here: ${left.length} item${left.length > 1 ? 's' : ''}, +${money(left.reduce((n, i) => n + i.gain, 0))}` : 'All sold here';
+      list.replaceChildren(...left.map(i => {
+        const row = document.createElement('div');
+        row.innerHTML = '<b></b><i></i><span></span><button type="button">Sold</button>';
+        [`${i.name} x${i.qty.toLocaleString('en-US')}`, `+${money(i.gain)}`, `Pays ${money(i.pays)} each`].forEach((t, n) => { row.children[n].textContent = t; });
+        row.lastChild.setAttribute('aria-label', `${i.name} sold`);
+        row.lastChild.addEventListener('click', () => sold([i.id]));
+        return row;
+      }));
+      mark(left);
+    }
+
+    // Outline the matching rows in Torn's own list, and cross off an item once its row was there and is gone.
+    const seen = new Set();
+    function mark(left) {
+      const theirs = document.querySelector('.sell-items-list');
+      if (!theirs) return;
+      const wanted = new Set(left.map(i => i.id));
+      const here = new Set();
+      for (const li of theirs.querySelectorAll('li[data-item]')) {
+        const id = Number(li.dataset.item);
+        here.add(id);
+        li.classList.toggle('wmbz-pick', wanted.has(id));
+      }
+      const gone = [...seen].filter(id => wanted.has(id) && !here.has(id));
+      here.forEach(id => seen.add(id));
+      if (gone.length) sold(gone);
+    }
+
+    let timer;
+    new MutationObserver(ms => {
+      if (ms.every(m => panel.contains(m.target))) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => mark(sellHere(saved, shop, loadWent(), saved.at)), 1000); // let Torn finish redrawing its list
+    }).observe(document.body, { childList: true, subtree: true });
+    ui.append(panel);
+    document.body.style.paddingBottom = '45vh'; // room to scroll the shop clear of the panel
+    draw();
+  }
+
+  // Coming back from a shop: open the list again, without what was sold.
+  function reopen() {
+    if (document.hidden || !(now() - load(REOPEN) < 3600)) return;
+    try { localStorage.removeItem(REOPEN); } catch (e) { return; }
+    showSales();
   }
 
   let hideMs = 8000;
@@ -470,9 +549,25 @@
 #wmbz .wmbz-list button{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;height:auto;min-height:44px;padding:8px 0;font:14px/1.3 Arial,sans-serif;text-align:left;color:#ede7d3;background:none}
 #wmbz .wmbz-list i{font-style:normal;font-weight:bold;color:#b5e35c}
 #wmbz .wmbz-list span{width:100%;color:#b5ae98}
-#wmbz .wmbz-list a{margin-top:4px}`;
+#wmbz .wmbz-list a{margin-top:4px}
+#wmbz .wmbz-shop{position:fixed;left:0;right:0;bottom:0;z-index:99998;box-sizing:border-box;max-width:600px;margin:auto;padding:0 12px 10px;background:#17160f;border:1px solid #57523f;border-bottom:0;border-radius:8px 8px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.6)}
+#wmbz .wmbz-head{display:block;width:100%;min-height:44px;padding:0;font:bold 16px/1.3 Arial,sans-serif;text-align:left;color:#ffb627;background:none;border:0;cursor:pointer}
+#wmbz .wmbz-head::after{content:'▾';float:right}
+#wmbz .wmbz-head[aria-expanded=false]::after{content:'▴'}
+#wmbz .wmbz-shop .wmbz-list{max-height:28vh;margin:0}
+#wmbz .wmbz-shop .wmbz-list>div{display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:center;padding:6px 0}
+#wmbz .wmbz-shop .wmbz-list i{text-align:right}
+#wmbz .wmbz-shop .wmbz-list button{justify-content:center;min-width:72px;padding:0 12px;font-weight:bold;color:#ffb627;border:1px solid #ffb627;border-radius:4px;cursor:pointer}
+#wmbz .wmbz-shop .wmbz-links a{flex:1;justify-content:center;margin-top:8px}
+.wmbz-pick{outline:2px solid #ffb627!important;outline-offset:-2px}`;
   document.head.appendChild(style);
   document.body.appendChild(ui);
+
+  if (!location.pathname.endsWith('/bazaar.php')) {
+    const shop = shopAt(location.href);
+    if (shop) shopPanel(shop);
+    return;
+  }
 
   [showDeals, showSales].forEach((show, i) => links.children[i].addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); show(); }));
   links.lastChild.addEventListener('click', e => {
@@ -493,4 +588,9 @@
 
   new MutationObserver(addButtons).observe(document.body, { childList: true, subtree: true });
   addButtons();
+  if (!location.search.includes('userId')) { // your own bazaar
+    reopen();
+    window.addEventListener('pageshow', reopen);
+    document.addEventListener('visibilitychange', reopen);
+  }
 })();

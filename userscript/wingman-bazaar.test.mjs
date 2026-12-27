@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 const mod = { exports: {} };
 new Function('module', 'document', readFileSync(new URL('./wingman-bazaar.user.js', import.meta.url), 'utf8'))(mod, undefined);
-const { lowest, bestShop, shopDeals, shopSales, justSold, undercutPrice, ownedCount, cleanCfg } = mod.exports;
+const { lowest, bestShop, shopDeals, shopSales, justSold, shopAt, sellHere, undercutPrice, ownedCount, cleanCfg } = mod.exports;
 
 test('lowest price wins, whichever place it came from', () => {
   assert.equal(lowest([{ price: 900, from: 'item market' }, { price: 850, from: 'bazaar' }]).from, 'bazaar');
@@ -35,11 +35,25 @@ test('sell to shops lists only loose items a city shop pays more for, best total
   assert.deepEqual(got.map(d => [d.id, d.qty, d.here]), [[2, 1, 499], [1, 5, 90], [5, 1, 80], [6, 1, 100]]);
 });
 
-test('an item taken to a shop is held back until the item list is newer than the trip', () => {
+test('a sold item is held back until the item list is newer than the sale', () => {
   assert.equal(justSold({ id: 1, seen: 1000 }, { 1: 1500 }), true);
   assert.equal(justSold({ id: 1, seen: 1560 }, { 1: 1500 }), true);
   assert.equal(justSold({ id: 1, seen: 1700 }, { 1: 1500 }), false);
   assert.equal(justSold({ id: 2, seen: 1000 }, { 1: 1500 }), false);
+});
+
+test('shop pages are recognized by their address', () => {
+  assert.equal(shopAt('https://www.torn.com/shops.php?step=pawnshop'), 'Pawn Shop');
+  assert.equal(shopAt('https://www.torn.com/shops.php?step=pawnshop&x=1#top'), 'Pawn Shop');
+  assert.equal(shopAt('https://www.torn.com/bigalgunshop.php'), "Big Al's Gun Shop");
+  assert.equal(shopAt('https://www.torn.com/shops.php'), undefined);
+});
+
+test('a shop shows only its own unsold items from a recent list', () => {
+  const saved = { at: 1000, items: [{ id: 1, shop: 'Docks' }, { id: 2, shop: 'Docks' }, { id: 3, shop: 'Pawn Shop' }] };
+  assert.deepEqual(sellHere(saved, 'Docks', { 1: 1100, 2: 900 }, 1200).map(i => i.id), [2]);
+  assert.deepEqual(sellHere(saved, 'Docks', {}, 5000), []);
+  assert.deepEqual(sellHere(null, 'Docks', {}, 1200), []);
 });
 
 test('undercut in dollars and percent', () => {
