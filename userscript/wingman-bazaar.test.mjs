@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 const mod = { exports: {} };
 new Function('module', 'document', readFileSync(new URL('./wingman-bazaar.user.js', import.meta.url), 'utf8'))(mod, undefined);
-const { lowest, bestShop, shopDeals, undercutPrice, ownedCount, cleanCfg } = mod.exports;
+const { lowest, bestShop, shopDeals, shopSales, undercutPrice, ownedCount, cleanCfg } = mod.exports;
 
 test('lowest price wins, whichever place it came from', () => {
   assert.equal(lowest([{ price: 900, from: 'item market' }, { price: 850, from: 'bazaar' }]).from, 'bazaar');
@@ -23,6 +23,16 @@ test('shop deals keep only items cheaper than a city shop pays, best gain first'
   const item = (id, sell_price, country = 'Torn') => ({ id, name: `i${id}`, value: { shops: [{ country, shop: 'Docks', sell_price }] } });
   const bazaar = [[1, 90], [2, 500], [3, 100], [4, null], [5, 10]].map(([item_id, lowest_price]) => ({ item_id, lowest_price }));
   assert.deepEqual(shopDeals(bazaar, [item(1, 100), item(2, 1000), item(3, 100), item(4, 50), item(5, 99, 'Japan'), item(6, 70)]).map(d => d.id), [2, 1]);
+});
+
+test('sell to shops lists only loose items a city shop pays more for, best total first', () => {
+  const item = (id, sell_price, market_price) => ({ id, name: `i${id}`, value: { market_price, shops: [{ country: 'Torn', shop: 'Docks', sell_price }] } });
+  const own = (id, amount, more) => ({ id, amount, equipped: false, faction_owned: false, ...more });
+  const owned = [own(1, 2), own(1, 3), own(1, 1, { equipped: true }), own(2, 1), own(3, 1, { faction_owned: true }), own(4, 1), own(5, 1), own(6, 1), own(7, 1)];
+  const bazaar = [[1, 91], [2, 500], [3, 10], [4, 1], [5, null], [6, 101], [7, 102]].map(([item_id, lowest_price]) => ({ item_id, lowest_price }));
+  const torn = [item(1, 100, 95), item(2, 1000, 600), item(3, 100, 20), item(4, 100, 900), item(5, 100, 80), item(6, 101, 100), item(7, 100, 100), item(8, 100, 1)];
+  const got = shopSales(owned, bazaar, torn, { undercut: 1, unit: '$' });
+  assert.deepEqual(got.map(d => [d.id, d.qty, d.here]), [[2, 1, 499], [1, 5, 90], [5, 1, 80], [6, 1, 100]]);
 });
 
 test('undercut in dollars and percent', () => {

@@ -1,15 +1,15 @@
 // ==UserScript==
 // @name         Wingman Bazaar
 // @namespace    ocrp.torn
-// @version      1.4.0
-// @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), undercuts it by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more, with links to the shop and to the cheap listing. Shop deals lists everything selling in bazaars for less than a city shop pays. You check it and tap Torn's own button.
+// @version      1.5.0
+// @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), undercuts it by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more, with links to the shop and to the cheap listing. Shop deals lists everything selling in bazaars for less than a city shop pays. Sell to shops lists your own items that a city shop pays more for. You check it and tap Torn's own button.
 // @match        https://www.torn.com/bazaar.php*
 // @grant        none
 // @run-at       document-end
 // ==/UserScript==
 
 /*
- * Reads api.torn.com (item market, item value, shop prices, your player id) and weav3r.dev (other players' bazaars; only the item number is sent).
+ * Reads api.torn.com (item market, item value, shop prices, your player id, your inventory) and weav3r.dev (other players' bazaars; only the item number is sent).
  * It only fills in boxes on the page you are viewing. It never clicks, ticks or submits anything.
  * The shop and seller buttons are plain links: you do the selling and buying on Torn's own pages.
  */
@@ -29,6 +29,10 @@
     Pharmacy: 'shops.php?step=pharmacy', 'Post Office': 'shops.php?step=postoffice', 'Print Shop': 'shops.php?step=printstore',
     'Recycling Center': 'shops.php?step=recyclingcenter', 'Super Store': 'shops.php?step=super',
   };
+
+  // Torn's inventory categories, minus the ones no city shop buys: Collectible, Book, Artifact, Booster, Drug, Energy Drink.
+  const INVENTORY = ['Alcohol', 'Candy', 'Car', 'Clothing', 'Defensive', 'Enhancer', 'Flower', 'Jewelry', 'Material', 'Medical', 'Melee',
+    'Other', 'Plushie', 'Primary', 'Secondary', 'Special', 'Supply Pack', 'Temporary', 'Tool'];
 
   /* ---- rules (tested in wingman-bazaar.test.mjs) ---- */
 
@@ -50,6 +54,21 @@
     return Math.floor(cfg.unit === '%' ? price * (100 - cfg.undercut) / 100 : price - cfg.undercut);
   }
 
+  // Your items that a city shop pays more for than you'd get in your bazaar, best total first.
+  // Skips what you're wearing or borrowing from your faction.
+  function shopSales(owned, bazaarItems, tornItems, cfg) {
+    const count = new Map();
+    for (const o of owned) if (!o.equipped && !o.faction_owned) count.set(o.id, (count.get(o.id) || 0) + o.amount);
+    const low = new Map(bazaarItems.map(i => [i.item_id, i.lowest_price]));
+    return tornItems.filter(i => count.has(i.id)).map(i => {
+      const worth = i.value.market_price;
+      const price = low.get(i.id) > 0 ? undercutPrice(low.get(i.id), cfg) : 0;
+      // Nobody selling, or one joke listing: go by the market value instead.
+      return { id: i.id, name: i.name, qty: count.get(i.id), here: Math.max(0, price < worth / 2 ? worth : price), shop: bestShop(i.value.shops) };
+    }).filter(d => d.shop && d.shop.sell_price > d.here)
+      .sort((a, b) => (b.shop.sell_price - b.here) * b.qty - (a.shop.sell_price - a.here) * a.qty);
+  }
+
   // Phones show "x12 Xanax", wide screens "Xanax x12". No count shown means one.
   function ownedCount(text) {
     const t = text.trim().replace(/\s+/g, ' ');
@@ -69,7 +88,7 @@
     };
   }
 
-  if (typeof document === 'undefined') { module.exports = { lowest, bestShop, shopDeals, undercutPrice, ownedCount, cleanCfg }; return; }
+  if (typeof document === 'undefined') { module.exports = { lowest, bestShop, shopDeals, shopSales, undercutPrice, ownedCount, cleanCfg }; return; }
 
   /* ---- data ---- */
 
@@ -86,9 +105,15 @@
   }
 
   async function torn(path) {
-    const d = await getJSON(`https://api.torn.com/v2/${path}?key=${PDA_KEY}&comment=Wingman`);
+    const d = await getJSON(`https://api.torn.com/v2/${path}${path.includes('?') ? '&' : '?'}key=${PDA_KEY}&comment=Wingman`);
     if (d.error) throw new Error(`Torn: ${d.error.error}`);
     return d;
+  }
+
+  async function inventory(cat, offset = 0) {
+    const d = await torn(`user/inventory?cat=${encodeURIComponent(cat)}&limit=250&offset=${offset}`);
+    const got = d.inventory.items;
+    return got.length < 250 ? got : got.concat(await inventory(cat, offset + 250));
   }
 
   const items = {}; // item value and shops barely change, so one read per item per page visit
@@ -237,7 +262,7 @@
 
   const links = document.createElement('span');
   links.className = 'wmbz-top';
-  links.innerHTML = '<button type="button">Shop deals</button><button type="button">⚙ Settings</button>';
+  links.innerHTML = '<button type="button"><span>Shop </span>deals</button><button type="button" aria-label="Sell to shops">Sell<i> to shops</i></button><button type="button" aria-label="Settings">⚙<span> Settings</span></button>';
 
   const ui = document.createElement('div');
   ui.id = 'wmbz';
@@ -254,9 +279,9 @@
       <label>Keep this many of each item<input name="keep" type="number" inputmode="numeric" min="0" step="1" required></label>
       <p>Fill keeps this many. All sells every one.</p>
       <button>Save</button></form></dialog>
-    <dialog class="wmbz-deals" aria-label="Shop deals"><form method="dialog">
-      <b>Shop deals</b>
-      <p>Bazaar items that cost less than a Torn City shop pays. Tap one to see who is selling it.</p>
+    <dialog class="wmbz-deals" aria-labelledby="wmbz-title"><form method="dialog">
+      <b id="wmbz-title"></b>
+      <p></p>
       <div class="wmbz-list"></div>
       <button>Close</button></form></dialog>`;
   const $ = sel => ui.querySelector(sel);
@@ -271,45 +296,72 @@
     return a;
   }
 
-  async function showDeals() {
+  async function showList(title, intro, empty, load) {
     const list = $('.wmbz-list');
+    $('#wmbz-title').textContent = title;
+    $('.wmbz-deals p').textContent = intro;
     list.textContent = 'Looking…';
     $('.wmbz-deals').showModal();
+    const run = showList.run = {}; // a slow answer must not land in a list opened later
+    let rows;
     try {
-      const [b, t] = await Promise.all([getJSON('https://weav3r.dev/api/marketplace'), torn('torn/items')]);
+      const [b, t, more] = await Promise.all([getJSON('https://weav3r.dev/api/marketplace'), torn('torn/items'), load.fetch && load.fetch()]);
       if (!Array.isArray(b.items)) throw new Error('Bazaar prices unavailable');
-      const deals = shopDeals(b.items, t.items);
-      list.replaceChildren(...deals.map(dealRow));
-      if (!deals.length) list.textContent = 'Nothing is selling below shop price right now.';
-    } catch (err) { list.textContent = `${err.message}. Close this and try again.`; }
+      rows = load.rows(b.items, t.items, more);
+    } catch (err) { rows = [`${err.message}. Close this and try again.`]; }
+    if (run === showList.run) list.replaceChildren(...(rows.length ? rows : [empty]));
   }
 
-  function dealRow(d) {
+  const showDeals = () => showList('Shop deals', 'Bazaar items that cost less than a Torn City shop pays. Tap one to see who is selling it.',
+    'Nothing is selling below shop price right now.', { rows: (b, t) => shopDeals(b, t).map(dealRow) });
+
+  const showSales = () => showList('Sell to shops', "Your items that a Torn City shop pays more for than you'd get in your bazaar. Tap one to check today's price and go to the shop. Weapons and armor with a special bonus can be worth much more, so check those first. Torn updates your item list every 15 minutes.",
+    'No shop pays more for anything you have right now.', {
+      fetch: () => Promise.all(INVENTORY.map(c => inventory(c))),
+      rows: (b, t, mine) => shopSales(mine.flat(), b, t, cfg).map(saleRow),
+    });
+
+  function listRow(name, gain, detail, open) {
     const row = document.createElement('div');
     const btn = document.createElement('button');
-    const pays = d.shop.sell_price;
     btn.type = 'button';
     btn.innerHTML = '<b></b><i></i><span></span>';
-    btn.children[0].textContent = d.name;
-    btn.children[1].textContent = `+${money(pays - d.low)} each`;
-    btn.children[2].textContent = `${money(d.low)} in a bazaar, ${money(pays)} at ${d.shop.shop}`;
+    [name, gain, detail].forEach((t, i) => { btn.children[i].textContent = t; });
     const out = document.createElement('div');
     out.className = 'wmbz-links';
     out.setAttribute('role', 'status');
     btn.addEventListener('click', async () => {
       btn.disabled = true;
       out.textContent = 'Looking…';
-      try {
-        const cheap = (await FETCH.bazaar(d.id)).offers.filter(o => o.price > 0 && o.price < pays).slice(0, 5);
-        if (cheap.length) {
-          out.replaceChildren(...cheap.map(o => linkTo([`Buy ${o.qty.toLocaleString('en-US')} at ${money(o.price)}, make ${money((pays - o.price) * o.qty)}`, o.url])));
-          if (SHOPS[d.shop.shop]) out.append(linkTo([`Go to ${d.shop.shop}`, SHOPS[d.shop.shop]]));
-        } else out.textContent = 'Gone. Someone else got there first.';
-      } catch (err) { out.textContent = `${err.message}. Try again.`; }
+      try { out.replaceChildren(...await open()); } catch (err) { out.textContent = `${err.message}. Try again.`; }
       btn.disabled = false;
     });
     row.append(btn, out);
     return row;
+  }
+
+  const shopLink = shop => (SHOPS[shop.shop] ? [linkTo([`Go to ${shop.shop}`, SHOPS[shop.shop]])] : []);
+
+  function dealRow(d) {
+    const pays = d.shop.sell_price;
+    return listRow(d.name, `+${money(pays - d.low)} each`, `${money(d.low)} in a bazaar, ${money(pays)} at ${d.shop.shop}`, async () => {
+      const cheap = (await FETCH.bazaar(d.id)).offers.filter(o => o.price > 0 && o.price < pays).slice(0, 5);
+      if (!cheap.length) return ['Gone. Someone else got there first.'];
+      return [...cheap.map(o => linkTo([`Buy ${o.qty.toLocaleString('en-US')} at ${money(o.price)}, make ${money((pays - o.price) * o.qty)}`, o.url])), ...shopLink(d.shop)];
+    });
+  }
+
+  function saleRow(d) {
+    const pays = d.shop.sell_price;
+    return listRow(`${d.name} x${d.qty.toLocaleString('en-US')}`, `+${money((pays - d.here) * d.qty)}`, `${money(pays)} each at ${d.shop.shop}, about ${money(d.here)} in your bazaar`, async () => {
+      const { low, worth, missing } = await lookup(d.id);
+      const price = low ? undercutPrice(low.price, cfg) : 0;
+      const note = missing ? ` Couldn't check the ${missing}.` : '';
+      if (price >= pays) return [`Keep it for your bazaar: you'd get ${money(price)} each there now.${note}`];
+      const now = price < 1 ? 'No bazaar price to compare right now.' : `You'd get ${money(price)} each in your bazaar now.`;
+      const careful = worth > pays ? ` The market value is ${money(worth)}, so waiting for a buyer could pay more.` : '';
+      return [`${now}${careful}${note}`, ...shopLink(d.shop)];
+    });
   }
 
   let hideMs = 8000;
@@ -363,9 +415,11 @@
 .wmbz-btns button{min-width:48px;height:30px;padding:0 8px}
 .wmbz-btns button+button{color:#ffb627;background:#17160f;box-shadow:inset 0 0 0 1px #ffb627}
 .wmbz-btns button:disabled{opacity:.6}
+.wmbz-top i{font-style:normal}
 .wmbz-top{float:right;white-space:nowrap}
-.wmbz-top button{min-height:32px;padding:0 6px;font:bold 13px/1.2 Arial,sans-serif;color:#74c0fc;background:none;border:0;cursor:pointer}
-@media (max-width:480px){.wmbz-top button{padding:0 4px;font-size:12px}}
+.wmbz-top button{display:inline-block;min-width:32px;min-height:32px;padding:0 6px;font:bold 13px/1.2 Arial,sans-serif;color:#74c0fc;background:none;border:0;cursor:pointer}
+@media (max-width:480px){.wmbz-top button{padding:0 4px;font-size:12px}.wmbz-top span{display:none}.wmbz-top button:first-letter{text-transform:uppercase}}
+@media (max-width:380px){.wmbz-top i{display:none}}
 #wmbz{font:14px/1.4 Arial,sans-serif;color:#ede7d3}
 #wmbz [hidden]{display:none!important}
 #wmbz .wmbz-msg{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:99999;box-sizing:border-box;width:min(480px,calc(100vw - 24px));display:flex;align-items:center;gap:8px;padding:12px 6px 12px 16px;font-size:18px;background:#17160f;border:1px solid #57523f;border-left:5px solid #b5e35c;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.6);cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -399,7 +453,7 @@
   document.head.appendChild(style);
   document.body.appendChild(ui);
 
-  links.firstChild.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); showDeals(); });
+  [showDeals, showSales].forEach((show, i) => links.children[i].addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); show(); }));
   links.lastChild.addEventListener('click', e => {
     e.preventDefault();
     e.stopPropagation();
