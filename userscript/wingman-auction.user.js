@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Gear Compare
 // @namespace    ocrp.torn
-// @version      2.2.0
+// @version      2.3.0
 // @description  Torn PDA: adds a compare button to each weapon and armor piece in the auction house and on the item market. Shows it side by side with the gear you have equipped, and what the closest matches cost in bazaars, on the item market and at auction.
 // @match        https://www.torn.com/amarket.php*
 // @match        https://www.torn.com/page.php?sid=ItemMarket*
@@ -366,7 +366,7 @@
   function addButtons() {
     for (const row of document.querySelectorAll(ROWS)) {
       if (row.querySelector('.wmac-btn') || !readRow(row)) continue;
-      const btn = el('button', onMarket ? 'wmac-btn wmac-vs' : 'wmac-btn', onMarket ? 'VS' : 'Compare');
+      const btn = el('button', onMarket ? 'wmac-btn wmac-tile' : 'wmac-btn', 'Compare');
       btn.setAttribute('aria-label', 'Compare with your gear and other listings');
       btn.type = 'button';
       btn.addEventListener('click', e => {
@@ -374,7 +374,6 @@
         e.stopPropagation(); // the row itself may open the item details
         compare(row);
       });
-      if (onMarket && getComputedStyle(row).position === 'static') row.style.position = 'relative';
       row.append(btn);
     }
   }
@@ -382,7 +381,10 @@
   const style = el('style');
   style.textContent = `
 .wmac-btn{clear:both;display:block;box-sizing:border-box;width:calc(100% - 16px);min-height:36px;margin:4px 8px 8px;font:bold 13px/1 Arial,sans-serif;color:#17160f;background:#ffb627;border:0;border-radius:4px;cursor:pointer}
-.wmac-btn.wmac-vs{position:absolute;top:0;left:0;z-index:5;width:40px;min-height:32px;margin:0}
+.wmac-btn.wmac-tile{position:absolute;left:8px;right:8px;bottom:6px;width:auto;min-height:30px;margin:0;color:#ffb627;background:#17160f;border:1px solid #ffb627}
+/* room under the price; :has() because the page rewrites the tile's own classes */
+[class*="itemTile___"]:has(>.wmac-tile){position:relative;height:auto!important;max-height:none!important;padding-bottom:42px!important}
+:has(>[class*="itemTile___"]>.wmac-tile){height:auto!important;max-height:none!important}
 #wmac,#wmac dialog{width:min(480px,calc(100vw - 24px));max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;margin:auto;padding:16px;font:14px/1.4 Arial,sans-serif;color:#ede7d3;background:#17160f;border:1px solid #2d2b22;border-radius:6px}
 #wmac::backdrop,#wmac dialog::backdrop{background:rgba(0,0,0,.6)}
 #wmac #wmac-title,#wmac #wmac-info-title{font-size:18px}
