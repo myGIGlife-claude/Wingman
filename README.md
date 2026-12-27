@@ -207,6 +207,8 @@ In Torn PDA, add `userscript/wingman.user.js` as a user script. It pre-fills the
 
 `userscript/wingman-auction.user.js` (Wingman Gear Compare) puts a **Compare** button on each weapon and armor piece in the auction house and on the item market. It has three parts. "Is it better than yours?" shows the item side by side with what you have equipped in that slot, with the higher number marked. Tap any bonus to see what it does next to the other item's bonus. "Cheaper and as good as yours" lists weapons in the same slot that cost less than this one and match or beat your equipped one (for armor, only the piece you wear and the one you tapped are searched). "Is the price good?" shows what the closest matches (same item and bonus) cost in bazaars and on the item market, in other auctions running now, and in past auction sales. It never bids or buys.
 
+`userscript/wingman-christmas.user.js` (Wingman Christmas Town) adds a panel above the Christmas Town map. On a snow globe map it shows the steps to the globe, with directions, and moves on as you walk. A mini map shows where you walked, chests you passed and the way to the next step. It works out combination chest codes from your guesses (485 of the 504 codes open within the four tries), helps with the mini-games, and counts your steps, wins and finds with their market value. It reads what Torn already sends to the page. It never moves, clicks, types or guesses for you. Turn off other Christmas Town helpers so they don't draw over each other.
+
 ## Using it
 
 | You see | It means | What you do |

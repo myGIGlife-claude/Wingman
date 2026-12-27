@@ -12,7 +12,7 @@ jobs:
         with: { node-version: '24' }
       - run: npm ci && npx tsc --noEmit && npm test
         working-directory: backend
-      - run: node --test userscript/wingman-bazaar.test.mjs userscript/wingman-auction.test.mjs
+      - run: node --test userscript/wingman-bazaar.test.mjs userscript/wingman-auction.test.mjs userscript/wingman-christmas.test.mjs
   apk:
     runs-on: ubuntu-latest
     steps:
