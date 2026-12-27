@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Bazaar
 // @namespace    ocrp.torn
-// @version      1.5.0
+// @version      1.5.1
 // @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), undercuts it by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more, with links to the shop and to the cheap listing. Shop deals lists everything selling in bazaars for less than a city shop pays. Sell to shops lists your own items that a city shop pays more for. You check it and tap Torn's own button.
 // @match        https://www.torn.com/bazaar.php*
 // @grant        none
@@ -20,6 +20,7 @@
   const PDA_KEY = '###PDA-APIKEY###'; // Torn PDA swaps this for your key. Keep it the only copy of that text in the file.
   const STORE = 'wmbz:cfg';
   const SPOT = 'wmbz:spot';
+  const WENT = 'wmbz:went'; // item id -> when you tapped its shop link, in seconds
   const DEFAULTS = { undercut: 1, unit: '$', keep: 1 };
   const SOURCES = { bazaar: 'bazaar', market: 'item market', value: 'item value' };
   const SHOPS = {
@@ -69,6 +70,10 @@
       .sort((a, b) => (b.shop.sell_price - b.here) * b.qty - (a.shop.sell_price - a.here) * a.qty);
   }
 
+  // Torn's item list can be 15 minutes old, so an item you just took to a shop would still show.
+  // Hold it back until the list is newer than that trip, plus 2 minutes to do the selling.
+  const justSold = (o, went) => went[o.id] > 0 && o.seen < went[o.id] + 120;
+
   // Phones show "x12 Xanax", wide screens "Xanax x12". No count shown means one.
   function ownedCount(text) {
     const t = text.trim().replace(/\s+/g, ' ');
@@ -88,7 +93,7 @@
     };
   }
 
-  if (typeof document === 'undefined') { module.exports = { lowest, bestShop, shopDeals, shopSales, undercutPrice, ownedCount, cleanCfg }; return; }
+  if (typeof document === 'undefined') { module.exports = { lowest, bestShop, shopDeals, shopSales, justSold, undercutPrice, ownedCount, cleanCfg }; return; }
 
   /* ---- data ---- */
 
@@ -112,7 +117,7 @@
 
   async function inventory(cat, offset = 0) {
     const d = await torn(`user/inventory?cat=${encodeURIComponent(cat)}&limit=250&offset=${offset}`);
-    const got = d.inventory.items;
+    const got = d.inventory.items.map(o => ({ ...o, seen: d.inventory.timestamp }));
     return got.length < 250 ? got : got.concat(await inventory(cat, offset + 250));
   }
 
@@ -315,11 +320,23 @@
   const showDeals = () => showList('Shop deals', 'Bazaar items that cost less than a Torn City shop pays. Tap one to see who is selling it.',
     'Nothing is selling below shop price right now.', { rows: (b, t) => shopDeals(b, t).map(dealRow) });
 
-  const showSales = () => showList('Sell to shops', "Your items that a Torn City shop pays more for than you'd get in your bazaar. Tap one to check today's price and go to the shop. Weapons and armor with a special bonus can be worth much more, so check those first. Torn updates your item list every 15 minutes.",
+  const showSales = () => showList('Sell to shops', "Your items that a Torn City shop pays more for than you'd get in your bazaar. Tap one to check today's price and go to the shop. Weapons and armor with a special bonus can be worth much more, so check those first. Torn updates your item list about every 15 minutes, so something you just sold elsewhere can still show.",
     'No shop pays more for anything you have right now.', {
       fetch: () => Promise.all(INVENTORY.map(c => inventory(c))),
-      rows: (b, t, mine) => shopSales(mine.flat(), b, t, cfg).map(saleRow),
+      rows: (b, t, mine) => {
+        const went = loadWent();
+        const [held, sales] = [true, false].map(h => shopSales(mine.flat().filter(o => justSold(o, went) === h), b, t, cfg));
+        const rows = sales.map(saleRow);
+        if (held.length) {
+          const p = document.createElement('p');
+          p.textContent = `Hidden because you just took them to a shop: ${held.map(d => d.name).join(', ')}. Any you still have come back when Torn updates your list, in about 15 minutes.`;
+          rows.push(p);
+        }
+        return rows;
+      },
     });
+
+  function loadWent() { try { return JSON.parse(localStorage.getItem(WENT)) || {}; } catch (e) { return {}; } }
 
   function listRow(name, gain, detail, open) {
     const row = document.createElement('div');
@@ -360,7 +377,11 @@
       if (price >= pays) return [`Keep it for your bazaar: you'd get ${money(price)} each there now.${note}`];
       const now = price < 1 ? 'No bazaar price to compare right now.' : `You'd get ${money(price)} each in your bazaar now.`;
       const careful = worth > pays ? ` The market value is ${money(worth)}, so waiting for a buyer could pay more.` : '';
-      return [`${now}${careful}${note}`, ...shopLink(d.shop)];
+      const go = shopLink(d.shop);
+      go.forEach(a => a.addEventListener('click', () => {
+        try { localStorage.setItem(WENT, JSON.stringify({ ...loadWent(), [d.id]: Math.floor(Date.now() / 1000) })); } catch (e) { /* it just stays listed */ }
+      }));
+      return [`${now}${careful}${note}`, ...go];
     });
   }
 

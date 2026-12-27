@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 const mod = { exports: {} };
 new Function('module', 'document', readFileSync(new URL('./wingman-bazaar.user.js', import.meta.url), 'utf8'))(mod, undefined);
-const { lowest, bestShop, shopDeals, shopSales, undercutPrice, ownedCount, cleanCfg } = mod.exports;
+const { lowest, bestShop, shopDeals, shopSales, justSold, undercutPrice, ownedCount, cleanCfg } = mod.exports;
 
 test('lowest price wins, whichever place it came from', () => {
   assert.equal(lowest([{ price: 900, from: 'item market' }, { price: 850, from: 'bazaar' }]).from, 'bazaar');
@@ -33,6 +33,13 @@ test('sell to shops lists only loose items a city shop pays more for, best total
   const torn = [item(1, 100, 95), item(2, 1000, 600), item(3, 100, 20), item(4, 100, 900), item(5, 100, 80), item(6, 101, 100), item(7, 100, 100), item(8, 100, 1)];
   const got = shopSales(owned, bazaar, torn, { undercut: 1, unit: '$' });
   assert.deepEqual(got.map(d => [d.id, d.qty, d.here]), [[2, 1, 499], [1, 5, 90], [5, 1, 80], [6, 1, 100]]);
+});
+
+test('an item taken to a shop is held back until the item list is newer than the trip', () => {
+  assert.equal(justSold({ id: 1, seen: 1000 }, { 1: 1500 }), true);
+  assert.equal(justSold({ id: 1, seen: 1560 }, { 1: 1500 }), true);
+  assert.equal(justSold({ id: 1, seen: 1700 }, { 1: 1500 }), false);
+  assert.equal(justSold({ id: 2, seen: 1000 }, { 1: 1500 }), false);
 });
 
 test('undercut in dollars and percent', () => {
