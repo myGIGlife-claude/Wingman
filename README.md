@@ -203,6 +203,8 @@ The all-in-one and Dashboard widgets open an editor when you add them (reopen it
 ### 13. Optional: the Torn PDA userscript
 In Torn PDA, add `userscript/wingman.user.js` as a user script. It pre-fills the quantity box on the foreign shop. It never presses Buy. In its ⚙ panel you can enter your service URL and app secret to keep settings in sync with the app.
 
+`userscript/wingman-bazaar.user.js` is a separate script for selling. On Torn's "Add items to your bazaar" page it puts a **Fill** button on each item. Fill finds the lowest price on the item market (Torn API) and in other players' bazaars (weav3r.dev), takes off your undercut in $ or %, and enters every copy except the number you keep. Set the undercut and the number to keep with the ⚙ button on that page. You still tap Torn's own button to add the items.
+
 ## Using it
 
 | You see | It means | What you do |

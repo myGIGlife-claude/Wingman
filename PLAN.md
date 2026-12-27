@@ -1,4 +1,4 @@
-Last updated: 2026-12-20 (v1.21 sent)
+Last updated: 2026-12-27 (bazaar userscript)
 
 ## Goal
 Wingman (Torn OC run helper): GCP backend (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
@@ -33,6 +33,7 @@ Worker LIVE at https://wingman.mygiglife.workers.dev (D1 5649ef47, R2 wingman-re
 - [ ] Port infra/release.mjs to R2 + D1 release row (in-app updates don't work on the new backend until then)
 - [ ] App hardening (ship as v1.22): updater sha check fail-closed, drop unused REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, R8 minify, WorkManager network constraint
 - [x] 2026-12-20 Removed the retired Cloud Run deploy scripts from infra/ (Jonathan OK)
+- [x] 2026-12-27 Bazaar Fill userscript v1.0.0 (lowest of item market and bazaars, undercut $ or %, keep N). Tested on a mock page only; Jonathan to confirm on the real add page in Torn PDA.
 
 ## Decisions
 - 2026-10-24: No workers attached, no gcloud/firebase CLI on server; building code myself. GCP work goes through the clauderc service account (cannot grant roles or link billing).
