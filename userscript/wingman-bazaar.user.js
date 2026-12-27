@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Bazaar
 // @namespace    ocrp.torn
-// @version      1.6.0
+// @version      1.6.1
 // @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), undercuts it by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more, with links to the shop and to the cheap listing. Shop deals lists everything selling in bazaars for less than a city shop pays. Sell to shops lists your own items that a city shop pays more for, and the list follows you into the shop. You check it and tap Torn's own button.
 // @match        https://www.torn.com/bazaar.php*
 // @match        https://www.torn.com/shops.php*
@@ -557,7 +557,7 @@
 #wmbz .wmbz-shop .wmbz-list{max-height:28vh;margin:0}
 #wmbz .wmbz-shop .wmbz-list>div{display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:center;padding:6px 0}
 #wmbz .wmbz-shop .wmbz-list i{text-align:right}
-#wmbz .wmbz-shop .wmbz-list button{justify-content:center;min-width:72px;padding:0 12px;font-weight:bold;color:#ffb627;border:1px solid #ffb627;border-radius:4px;cursor:pointer}
+#wmbz .wmbz-shop .wmbz-list button{justify-content:center;align-content:center;min-width:72px;padding:0 12px;font-weight:bold;color:#ffb627;border:1px solid #ffb627;border-radius:4px;cursor:pointer}
 #wmbz .wmbz-shop .wmbz-links a{flex:1;justify-content:center;margin-top:8px}
 .wmbz-pick{outline:2px solid #ffb627!important;outline-offset:-2px}`;
   document.head.appendChild(style);
