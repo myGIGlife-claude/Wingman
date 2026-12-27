@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Wingman Gear Compare
 // @namespace    ocrp.torn
-// @version      2.3.0
-// @description  Torn PDA: adds a compare button to each weapon and armor piece in the auction house and on the item market. Shows it side by side with the gear you have equipped, and what the closest matches cost in bazaars, on the item market and at auction.
+// @version      2.4.0
+// @description  Torn PDA: adds a compare button to each weapon and armor piece in the auction house and on the item market. Shows it side by side with the gear you have equipped, cheaper ones that are as good as yours, and what the closest matches cost in bazaars, on the item market and at auction.
 // @match        https://www.torn.com/amarket.php*
 // @match        https://www.torn.com/page.php?sid=ItemMarket*
 // @grant        none
@@ -10,7 +10,7 @@
 // ==/UserScript==
 
 /*
- * Reads api.torn.com (your equipped gear, item market, auctions, item stats) and weav3r.dev (which bazaars sell the item; only the item and bonus name are sent).
+ * Reads api.torn.com (your equipped gear, item market, auctions, item stats) and weav3r.dev (who sells the item, and which weapons match yours; only the item, bonus name, weapon slot and your weapon's damage and accuracy are sent).
  * It only reads the page you are viewing. It never clicks, bids, buys or submits anything. The buttons to listings are plain links.
  */
 
@@ -66,6 +66,13 @@
     ...a.bonuses.filter(x => x.value > (bonusOf(b, x.title) || { value: Infinity }).value).map(x => x.title),
   ];
 
+  // Cheaper than the price, with every stat at least as high as yours. The ones that also match your bonus come first.
+  function cheaper(worn, offers, price) {
+    const ok = offers.filter(o => o.price > 0 && o.price < price && [...STATS, 'coverage'].every(k => (o.spec[k] || 0) >= (worn[k] || 0))).sort((a, b) => a.price - b.price);
+    const full = o => worn.bonuses.every(b => (bonusOf(o.spec, b.title) || { value: -1 }).value >= b.value);
+    return { same: ok.filter(full), other: ok.filter(o => !full(o)) };
+  }
+
   const and = list => list.join(', ').replace(/, ([^,]*)$/, ' and $1');
 
   // The table against your gear, in words.
@@ -93,7 +100,7 @@
     return top ? PARTS[top.name] : (i.details && i.details.category) || null;
   }
 
-  if (typeof document === 'undefined') { module.exports = { readBonus, readBid, spec, closest, gearSummary, sameItem, slotOf }; return; }
+  if (typeof document === 'undefined') { module.exports = { readBonus, readBid, spec, closest, cheaper, gearSummary, sameItem, slotOf }; return; }
 
   /* ---- data ---- */
 
@@ -122,7 +129,7 @@
     const search = bonus => torn(`market/${item.id}/itemmarket?limit=100${bonus ? `&bonus=${bonus}` : ''}`).then(d => d.itemmarket.listings.filter(l => l.item_details));
     const found = item.weapon && item.spec.bonuses.length ? await perBonus(item, l => l.item_details.uid, search) : await search();
     return found.map(l => ({
-      price: l.price, spec: spec(l.item_details), from: 'Item market', url: `page.php?sid=ItemMarket#/market/view=search&itemID=${item.id}`,
+      uid: l.item_details.uid, price: l.price, spec: spec(l.item_details), from: 'Item market', url: `page.php?sid=ItemMarket#/market/view=search&itemID=${item.id}`,
     }));
   }
 
@@ -147,8 +154,37 @@
     const { itemdetails } = await torn(`torn/${found.map(f => f.uid).join(',')}/itemdetails`);
     const byUid = new Map([].concat(itemdetails).map(i => [String(i.uid), i]));
     return found.filter(f => byUid.has(String(f.uid))).map(f => ({
-      price: f.price, spec: spec(byUid.get(String(f.uid))), from: `Bazaar, seen ${ago(f.seen)}`, url: `bazaar.php?userId=${f.player}&itemId=${item.id}&highlight=1#/`,
+      uid: f.uid, price: f.price, spec: spec(byUid.get(String(f.uid))), from: `Bazaar, seen ${ago(f.seen)}`, url: bazaarUrl(f.player, item.id),
     }));
+  }
+
+  const bazaarUrl = (player, id) => `bazaar.php?userId=${player}&itemId=${id}&highlight=1#/`;
+
+  // Any weapon with a bonus in your weapon's slot, at least as strong as yours, cheapest 20.
+  async function ranked(worn, bonus) {
+    const d = await getJSON(`https://weav3r.dev/api/ranked-weapons?tab=weapons&weaponType=${worn.slot}&minDamage=${worn.spec.damage}&minAccuracy=${worn.spec.accuracy}${bonus ? `&bonus1=${encodeURIComponent(bonus)}` : ''}`);
+    if (!Array.isArray(d.weapons)) throw new Error('Weapon search unavailable');
+    return d.weapons.map(w => {
+      const bazaar = w.source === 'bazaar';
+      return {
+        uid: w.uid, name: w.itemName, price: w.price,
+        spec: spec({ stats: { damage: Number(w.damage), accuracy: Number(w.accuracy) }, bonuses: Object.values(w.bonuses || {}).map(b => ({ ...b, title: b.bonus })) }),
+        from: `${bazaar ? 'Bazaar' : 'Item market'}, seen ${ago(Date.parse(w.lastUpdated) / 1000)}`,
+        url: bazaar ? bazaarUrl(w.playerId, w.itemId) : `page.php?sid=ItemMarket#/market/view=search&itemID=${w.itemId}`,
+      };
+    });
+  }
+
+  // Everything on sale that could replace your gear.
+  // shortcut: plain weapons and armor are only checked for the item you wear and the one you tapped, search each item in the slot if that finds too little
+  async function likeYours(worn) {
+    const own = { id: worn.id, name: worn.name, weapon: worn.spec.damage > 0, spec: worn.spec };
+    const named = list => list.map(o => ({ ...o, name: worn.name, spec: { ...o.spec, coverage: worn.spec.coverage } }));
+    const res = await Promise.allSettled([
+      ...(own.weapon ? [ranked(worn), ...worn.spec.bonuses.map(b => ranked(worn, b.title))] : []),
+      bazaars(own).then(named), market(own).then(named),
+    ]);
+    return { offers: res.flatMap(x => x.value || []), failed: res.some(x => x.status === 'rejected') };
   }
 
   async function sales(item) {
@@ -170,7 +206,7 @@
     if (!slot) throw new Error('Unknown slot');
     const mine = gear.find(g => slotOf(info(g.id)) === slot);
     const coverage = id => (coverageOf(info(id)).find(c => c.name === 'Full Body') || { value: 0 }).value;
-    return mine ? { name: mine.name, spec: { ...spec(mine), coverage: coverage(mine.id) }, coverage: coverage(item.id) } : null;
+    return mine ? { id: mine.id, slot, name: mine.name, spec: { ...spec(mine), coverage: coverage(mine.id) }, coverage: coverage(item.id) } : null;
   }
 
   /* ---- page ---- */
@@ -291,22 +327,24 @@
   }
 
   // The tapped item on top, then the matches, so every column reads straight down.
-  function offerTable(item, offers, worn) {
-    const stats = STATS.filter(k => item.spec[k]);
+  function offerTable(item, offers, worn, top = { price: item.bid, spec: item.spec, from: 'This one' }) {
+    const stats = STATS.filter(k => top.spec[k]);
     const base = [['This one', item.spec], ...wornPair(worn)];
     const line = (o, cls) => {
       const tr = el('tr', cls);
       const price = el('td');
-      const a = el(o.url ? 'a' : 'b', '', o.price ? money(o.price) : 'No price');
+      const a = el(o.url ? 'a' : 'b', '', o.price ? money(o.price) : o.name || 'No price');
       if (o.url) {
         a.href = `https://www.torn.com/${o.url}`;
         a.target = '_blank'; // a new Torn PDA tab when tabs are on
       }
-      price.append(a, bonusButton(o.spec, cls ? base : [[`${o.price ? money(o.price) : 'No price'}, ${o.from}`, o.spec], ...base]), el('small', '', o.from));
+      price.append(a);
+      if (o.price && o.name) price.append(el('span', '', o.name));
+      price.append(bonusButton(o.spec, cls ? base : [[`${o.name ? `${o.name}, ` : ''}${money(o.price)}, ${o.from}`, o.spec], ...base]), el('small', '', o.from));
       tr.append(price, ...stats.map(k => el('td', '', num(o.spec[k]))));
       return tr;
     };
-    return table(['Price and bonus', ...stats.map(k => LABELS[k])], [line({ price: item.bid, spec: item.spec, from: 'This one' }, 'this'), ...offers.map(o => line(o))]);
+    return table(['Price and bonus', ...stats.map(k => LABELS[k])], [line(top, 'this'), ...offers.map(o => line(o))]);
   }
 
   let run;
@@ -324,15 +362,19 @@
     try {
       const missing = [];
       const running = ongoing(item);
+      const wearing = equipped(item);
+      wearing.catch(() => {}); // reported below
       running.catch(() => {}); // reported below
       if (!onMarket && !item.spec.bonuses.length) { // the page may hide the bonus text, so find this auction by its stats
         const hit = (await running.catch(() => [])).find(o => sameStats(o.spec, item.spec));
         if (hit) item.spec.bonuses = hit.spec.bonuses; else missing.push("this item's bonus (it may be too new), so these compare with plain ones");
       }
-      const res = await Promise.allSettled([equipped(item), bazaars(item), market(item), running, sales(item)]);
+      const res = await Promise.allSettled([wearing, bazaars(item), market(item), running, sales(item), wearing.then(w => (w && item.bid ? likeYours(w) : null))]);
       if (res.every(r => r.status === 'rejected')) throw res[0].reason;
       ['your equipped gear', 'bazaars', 'the item market', 'other auctions', 'past auctions'].forEach((n, i) => { if (res[i].status === 'rejected') missing.push(n); });
       const [worn, baz, mkt, live, sold] = res.map((r, i) => r.value || (i ? [] : null));
+      const like = res[5].value;
+      if (like && like.failed) missing.push('every seller for cheaper ones');
       const isThis = o => sameItem(o.spec, item.spec);
       const onSale = [...baz, ...(onMarket ? mkt.filter(o => !(o.price === item.bid && isThis(o))) : mkt)];
       const auctions = onMarket ? live : live.filter(o => !isThis(o));
@@ -346,6 +388,18 @@
         } else out.push(el('p', 'wmac-say', 'You have nothing equipped in this slot.'));
       }
       if (item.spec.bonuses.length || (worn && worn.spec.bonuses.length)) out.push(el('p', '', 'Tap any bonus to see what it does.'));
+      if (like) {
+        const here = onSale.map(o => ({ ...o, name: item.name, spec: { ...o.spec, coverage: worn.coverage } }));
+        const { same, other } = cheaper(worn.spec, [...new Map([...like.offers, ...here].map(o => [String(o.uid), o])).values()], item.bid);
+        const best = same[0];
+        const yours = { name: `Your ${worn.name}`, spec: worn.spec, from: 'Equipped now' };
+        out.push(el('h4', '', 'Cheaper and as good as yours'), el('p', 'wmac-say', best
+          ? `Best deal: ${best.name} for ${money(best.price)}, ${gap(best.price, item.bid)}.`
+          : `Nothing cheaper than ${REF} matches or beats your ${worn.name} on everything.`));
+        if (best) out.push(offerTable(item, same.slice(0, 4), worn, yours));
+        if (other.length) out.push(el('h5', '', 'Same or better stats, weaker or different bonus'), offerTable(item, other.slice(0, 4), worn, yours));
+        if (best || other.length) out.push(el('p', '', 'Listings seen days ago may be gone.'));
+      }
       const groups = [
         ['On sale now', 'on sale', onSale],
         ['In other auctions now', '', auctions],

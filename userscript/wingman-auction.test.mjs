@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 
 const mod = { exports: {} };
 new Function('module', 'document', readFileSync(new URL('./wingman-auction.user.js', import.meta.url), 'utf8'))(mod, undefined);
-const { readBonus, readBid, spec, closest, gearSummary, sameItem, slotOf } = mod.exports;
+const { readBonus, readBid, spec, closest, cheaper, gearSummary, sameItem, slotOf } = mod.exports;
 
 const gun = (damage, accuracy, ...bonuses) => spec({ stats: { damage, accuracy, armor: null }, bonuses: bonuses.map(([title, value]) => ({ title, value })) });
 
@@ -33,6 +33,22 @@ test('closest keeps the same bonus, nearest roll and stats first', () => {
   ];
   assert.deepEqual(closest(mine, offers, 5).map(o => o.price), [3, 2, 4]);
   assert.deepEqual(closest(gun(64, 57), [...offers, { price: 5, spec: gun(50, 50) }], 5).map(o => o.price), [5]);
+});
+
+test('cheaper needs a lower price and every stat of yours; your bonus decides the group', () => {
+  const worn = gun(67.48, 60.2, ['Double-edged', 13]);
+  const offers = [
+    { price: 60, spec: gun(68, 61, ['Double-edged', 13]) },
+    { price: 54, spec: gun(68.25, 60.31, ['double-edged', 15]) },
+    { price: 45, spec: gun(69.3, 60.61, ['Double-edged', 10]) },
+    { price: 40, spec: gun(69, 59, ['Double-edged', 20]) },
+    { price: 100, spec: gun(80, 80, ['Double-edged', 20]) },
+    { price: 30, spec: gun(67.48, 60.2) },
+  ];
+  const { same, other } = cheaper(worn, offers, 100);
+  assert.deepEqual([same.map(o => o.price), other.map(o => o.price)], [[54, 60], [30, 45]]);
+  assert.equal(cheaper(gun(67, 60), offers, 100).same[0].price, 30);
+  assert.equal(cheaper({ ...gun(0, 0), coverage: 40 }, [{ price: 1, spec: { ...gun(0, 0), coverage: 30 } }], 9).same.length, 0);
 });
 
 test('the summary against your gear says who is higher in what', () => {
