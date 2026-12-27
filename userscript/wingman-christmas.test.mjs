@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 const source = readFileSync(new URL('./wingman-christmas.user.js', import.meta.url), 'utf8');
 const mod = { exports: {} };
 new Function('module', 'document', source)(mod, undefined);
-const { WORDS, CODES, GLOBES, check, codesLeft, nextGuess, unscramble, hangman, garland, kindOf, wayTo, guideFor, stepAfter, corners, passed } = mod.exports;
+const { goalOf, turnOf, WORDS, CODES, GLOBES, check, codesLeft, nextGuess, unscramble, hangman, garland, kindOf, wayTo, guideFor, stepAfter, corners, passed } = mod.exports;
 
 test('never plays for you and never calls torn.com', () => {
   assert.doesNotMatch(source, /\.click\(|\.submit\(|dispatchEvent|KeyboardEvent/);
@@ -115,4 +115,20 @@ test('globe data is well formed and links are https', () => {
     for (const l of g.g) assert.ok(l.id || /^https:\/\//.test(l.url), g.o);
     assert.ok(!g.join || /^[0-9a-f]{24}$/.test(g.join), g.o);
   }
+});
+
+test('big arrow: which way, and what it points at', () => {
+  const o = { x: 0, y: 0 };
+  assert.deepEqual([[1, 26], [3, 5], [4, 0], [2, -2], [0, -1], [-1, 0]].map(([x, y]) => turnOf(o, { x, y })), [0, 45, 90, 135, 180, -90]);
+  const at = (id, more) => ({ id, way: { steps: 3 }, ...more });
+  const gift = at('1,1');
+  const globe = at('globe', { seen: true });
+  const old = at('9,9', { seen: true });
+  const locked = at('2,2', { locked: true });
+  assert.equal(goalOf([gift, globe, old], ''), gift);
+  assert.equal(goalOf([gift, globe, old], '9,9'), old);
+  assert.equal(goalOf([old, globe, locked], ''), globe);
+  assert.equal(goalOf([gift, { ...globe, maze: true }], '').id, 'globe'); // never pull you out of a maze
+  assert.equal(goalOf([locked], ''), null);
+  assert.equal(goalOf([locked], '2,2'), locked);
 });

@@ -1,4 +1,4 @@
-Last updated: 2026-12-27 (bazaar userscript)
+Last updated: 2026-12-27 23:53
 
 ## Goal
 Wingman (Torn OC run helper): GCP backend (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
@@ -41,6 +41,7 @@ Worker LIVE at https://wingman.mygiglife.workers.dev (D1 5649ef47, R2 wingman-re
 - [x] 2026-12-27 Gear Compare v2.3.0: item market VS button (covered the picture and the eye button) is now a Compare bar under the price. Item market button and tile reading confirmed on Jonathan's real page; the new spot is tested on a mock tile only.
 - [x] 2026-12-27 Gear Compare v2.4.0: "Cheaper and as good as yours" (weav3r ranked-weapons takes weaponType/minDamage/minAccuracy, sorted by price; plus Torn market and bazaars for the worn item). Plain weapons and armor only cover the worn and the tapped item.
 - [x] 2026-12-27 Wingman Christmas Town userscript v1.0.0: compared the Christmas Town scripts on Greasy Fork; globe guides that follow you, mini map with chest memory, chest codes (485/504), mini-game helpers, daily tracker, finds value. Tested on a mock page at phone width; needs Jonathan's screenshot of the real page.
+- [x] 2026-12-27 Wingman Christmas Town 1.1.0: big arrow to the closest thing or tapped item, seen ground on the mini map, nearby list closest first. Still needs a real-page screenshot.
 
 ## Decisions
 - 2026-10-24: No workers attached, no gcloud/firebase CLI on server; building code myself. GCP work goes through the clauderc service account (cannot grant roles or link billing).

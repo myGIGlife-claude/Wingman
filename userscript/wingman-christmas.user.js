@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Christmas Town
 // @namespace    ocrp.torn
-// @version      1.0.0
+// @version      1.1.0
 // @description  Christmas Town helper for Torn PDA: step-by-step snow globe guides that follow you, chest codes, mini map that remembers chests, gifts and chests nearby with directions, mini-game helpers, daily tracker and what your finds are worth.
 // @match        https://www.torn.com/christmas_town.php*
 // @grant        none
@@ -557,7 +557,16 @@
     return { steps: Math.max(Math.abs(dx), Math.abs(dy)), text: text || 'here' };
   }
 
-  if (typeof document === 'undefined') { module.exports = { WORDS, CODES, GLOBES, check, codesLeft, nextGuess, unscramble, hangman, garland, kindOf, wayTo, guideFor, stepAfter, corners, passed }; return; }
+  // What the big arrow points at: what you tapped, a maze you are in, the closest thing you can use, the globe step, a chest from earlier.
+  function goalOf(list, follow) {
+    const open = list.filter(i => !i.locked && i.way.steps > 0);
+    const globe = open.find(i => i.id === 'globe');
+    return list.find(i => i.id === follow) || (globe && globe.maze && globe) || open.find(i => !i.seen && i !== globe) || globe || open[0] || null;
+  }
+  // Clockwise turn of an up arrow, to the nearest of the 8 ways you can walk.
+  const turnOf = (from, to) => Math.round(Math.atan2(to.x - from.x, to.y - from.y) * 4 / Math.PI) * 45;
+
+  if (typeof document === 'undefined') { module.exports = { goalOf, turnOf, WORDS, CODES, GLOBES, check, codesLeft, nextGuess, unscramble, hangman, garland, kindOf, wayTo, guideFor, stepAfter, corners, passed }; return; }
   if (window.wingmanChristmas) return;
   window.wingmanChristmas = true;
 
@@ -757,6 +766,7 @@
   const canvas = el('canvas', '');
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', 'Mini map: where you walked and what is around you');
+  const go = el('div', 'wmct-go');
   const live = el('div', 'wmct-live', canvas, el('div', 'wmct-side', near, guideBox));
   const box = el('div', 'wmct-box');
   box.setAttribute('role', 'status');
@@ -764,7 +774,7 @@
     button('Globes', () => show('Snow globes', globes())),
     button('Today', showFinds),
     button('Chest', () => { if (S.game && S.game.type === 'chest') S.game = null; else openChest(); render(); }),
-    button('Settings', () => show('Settings', settings()))), live, box);
+    button('Settings', () => show('Settings', settings()))), live, go, box);
   bar.id = 'wmct';
 
   const dialog = el('dialog');
@@ -854,27 +864,53 @@
     return [el('h4', '', 'Typocalypse'), el('p', 'wmct-answer', (g.words || []).join('  '))];
   }
 
-  function nearby() {
+  let follow = ''; // id of the thing you tapped
+  function around() {
+    if (!S.pos) return [];
     // Chests you passed earlier: combination chests always, the others when you hold their key.
     const spots = Object.entries((here() || { chests: {} }).chests).map(([at, kind]) => ({ kind, x: Number(at.split(',')[0]), y: Number(at.split(',')[1]) }))
       .filter(c => (c.kind === 'combo' || S.keys.includes(c.kind)) && !S.items.some(i => i.x === c.x && i.y === c.y))
-      .map(c => ({ ...c, name: `${c.kind === 'combo' ? 'Combination' : c.kind[0].toUpperCase() + c.kind.slice(1)} chest seen earlier`, rank: 6 }));
-    const list = [...S.items, ...spots].map(i => ({ ...i, way: S.pos ? wayTo(S.pos, i) : { steps: 0, text: `at ${i.x}, ${i.y}` } }))
-      .sort((a, b) => a.rank - b.rank || a.way.steps - b.way.steps);
+      .map(c => ({ ...c, name: `${c.kind === 'combo' ? 'Combination' : c.kind[0].toUpperCase() + c.kind.slice(1)} chest seen earlier`, seen: true }));
+    const items = S.items.map(i => ({ ...i, locked: ['gold', 'silver', 'bronze'].includes(i.kind) && !S.keys.includes(i.kind) }));
+    const list = [...items, ...spots].map(i => ({ ...i, id: `${i.x},${i.y}`, color: colorOf(i.kind) }));
+    const g = active();
+    const points = g ? ahead(g) : [];
+    if (points.length) list.push({ id: 'globe', name: `${g.o} globe`, x: points[0][0], y: points[0][1], points, maze: route.points.length > route.done, seen: true, color: '#ff4fd8' });
+    // In sight first, then closest first. Chests you have no key for go last.
+    return list.map(i => ({ ...i, way: wayTo(S.pos, i) }))
+      .sort((a, b) => Boolean(a.locked) - Boolean(b.locked) || Boolean(a.seen) - Boolean(b.seen) || a.way.steps - b.way.steps || a.rank - b.rank);
+  }
+
+  function nearby(list, goal) {
     if (!list.length) return [el('span', '', 'Nothing nearby')];
     return list.map(i => {
-      const e = el('span', '', el('b', '', i.name), ` ${i.way.text}`);
-      e.style.borderColor = colorOf(i.kind);
-      return e;
+      const b = button('', () => { follow = follow === i.id ? '' : i.id; render(); });
+      b.append(el('b', '', i.name), ` ${i.way.text}`);
+      b.style.borderColor = i.color;
+      b.setAttribute('aria-pressed', i === goal);
+      return b;
     });
   }
 
+  function goNodes(goal) {
+    if (!goal) return [el('p', '', 'Nothing in sight. Black parts of the mini map are places you have not looked yet.')];
+    const arrow = el('i', '', goal.way.steps ? '↑' : '●');
+    arrow.setAttribute('aria-hidden', 'true');
+    arrow.style.color = goal.color;
+    if (goal.way.steps) arrow.style.transform = `rotate(${turnOf(S.pos, goal)}deg)`;
+    return [arrow, el('div', '', el('b', '', goal.way.steps ? goal.way.text : 'You are there'), el('span', '', goal.name))];
+  }
+
   function render() {
-    near.replaceChildren(...nearby());
+    const list = around();
+    const goal = goalOf(list, follow);
+    near.replaceChildren(...nearby(list, goal));
+    go.replaceChildren(...goNodes(goal));
+    go.hidden = Boolean(S.game);
     box.replaceChildren(...gameBox());
     live.hidden = Boolean(S.game); // leave the room to the game
     renderGuide();
-    drawMap();
+    drawMap(goal);
     paint();
   }
 
@@ -946,11 +982,12 @@
 
   // You are in the middle. Trail, things around you, chests from earlier, tags from the guide and a line to the next step.
   const TILE = 5;
-  function drawMap() {
+  const SIGHT = 5; // tiles you can see each way
+  function drawMap(goal) {
     canvas.hidden = !isOn('radar');
     if (canvas.hidden) return;
     const w = 132;
-    const h = 184;
+    const h = 164;
     const dpr = window.devicePixelRatio || 1;
     canvas.width = w * dpr;
     canvas.height = h * dpr;
@@ -964,27 +1001,30 @@
     const inside = ([x, y]) => x > 3 && y > 3 && x < w - 3 && y < h - 3;
     const dot = (at, r, color) => { c.fillStyle = color; c.beginPath(); c.arc(...at, r, 0, 7); c.fill(); };
     const map = here() || { walked: [], chests: {} };
-    c.fillStyle = '#4a4636';
+    c.fillStyle = '#2b2a22'; // ground you have seen: SIGHT tiles each way
+    const wide = (SIGHT * 2 + 1) * TILE;
+    for (const w of map.walked) { const [x, y] = xy(...w.split(',').map(Number)); c.fillRect(x - wide / 2, y - wide / 2, wide, wide); }
+    c.fillStyle = '#6b654e';
     for (const w of map.walked) {
       const at = xy(...w.split(',').map(Number));
       if (inside(at)) c.fillRect(at[0] - TILE / 2, at[1] - TILE / 2, TILE, TILE);
     }
+    if (goal) {
+      const [first, ...rest] = (goal.points || [[goal.x, goal.y]]).map(([x, y]) => xy(x, y));
+      const far = first.map((v, i) => v - me[i]);
+      const cut = Math.min(1, ...far.map((v, i) => (me[i] - 7) / Math.max(1, Math.abs(v)))); // stop at the edge when it is far
+      const end = me.map((v, i) => v + far[i] * cut);
+      c.strokeStyle = goal.color;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(...me);
+      c.lineTo(...end);
+      if (cut === 1) for (const at of rest) c.lineTo(...at);
+      c.stroke();
+      dot(end, 4, goal.color);
+    }
     const g = active();
     if (g) {
-      const [first, ...rest] = ahead(g).map(([x, y]) => xy(x, y));
-      if (first) {
-        const far = first.map((v, i) => v - me[i]);
-        const cut = Math.min(1, ...far.map((v, i) => (me[i] - 7) / Math.max(1, Math.abs(v)))); // stop at the edge when it is far
-        const end = me.map((v, i) => v + far[i] * cut);
-        c.strokeStyle = '#ff4fd8';
-        c.lineWidth = 2;
-        c.beginPath();
-        c.moveTo(...me);
-        c.lineTo(...end);
-        if (cut === 1) for (const at of rest) c.lineTo(...at);
-        c.stroke();
-        dot(end, 4, '#ff4fd8');
-      }
       c.font = '10px Arial,sans-serif';
       c.textAlign = 'center';
       for (const [mx, my, who, what, kind] of g.marks || []) {
@@ -1019,12 +1059,13 @@
     const key = `${h.name} ${h.x},${h.y}`;
     if (h.x !== S.pos.x || h.y !== S.pos.y || key === S.arrived) return false;
     S.arrived = key;
+    if (S.map !== h.name || follow === `${h.x},${h.y}`) follow = '';
     S.map = h.name;
     const map = here();
     const at = `${h.x},${h.y}`;
     if (!map.walked.includes(at)) map.walked.push(at);
     if (map.walked.length > 4000) map.walked.shift(); // shortcut: forgets the oldest tiles, raise it if big maps lose their trail
-    for (const c of Object.keys(map.chests)) if (apart(S.pos, ...c.split(',').map(Number)) <= 5) delete map.chests[c]; // in view: only the ones still there come back
+    for (const c of Object.keys(map.chests)) if (apart(S.pos, ...c.split(',').map(Number)) <= SIGHT) delete map.chests[c]; // in view: only the ones still there come back
     for (const i of S.items) if (i.rank < 4) map.chests[`${i.x},${i.y}`] = i.kind;
     keepSoon();
     const g = active();
@@ -1200,9 +1241,9 @@
 #wmct button.wmct-main,#wmct-dialog button.wmct-main{color:#17160f;background:#ffb627}
 #wmct .wmct-tabs{display:flex;gap:6px}
 #wmct .wmct-tabs button{flex:1 1 auto;padding:0 4px}
-#wmct .wmct-live{display:flex;gap:6px;height:184px;margin-top:6px}
+#wmct .wmct-live{display:flex;gap:6px;height:164px;margin-top:6px}
 #wmct .wmct-live[hidden]{display:none}
-#wmct canvas{flex:none;width:132px;height:184px;border-radius:4px}
+#wmct canvas{flex:none;width:132px;height:164px;border-radius:4px}
 #wmct canvas[hidden]{display:none}
 #wmct .wmct-side{display:flex;flex:1;flex-direction:column;gap:6px;min-width:0}
 #wmct .wmct-near{display:flex;flex:none;gap:6px;overflow-x:auto;white-space:nowrap}
@@ -1215,7 +1256,14 @@
 #wmct button:disabled{color:#8a846f;cursor:default}
 #wmct a{display:inline-block;padding:12px 0;color:#ffb627;text-decoration:underline}
 #wmct .wmct-links{display:flex;flex-wrap:wrap;gap:0 18px}
+#wmct .wmct-near button{flex:none;font-weight:normal;color:#ede7d3;background:#22211a;border-left:4px solid transparent}
+#wmct .wmct-near button[aria-pressed=true]{background:#454233}
 #wmct .wmct-near span{flex:none;padding:6px 10px;background:#22211a;border-left:3px solid transparent;border-radius:4px}
+#wmct .wmct-go{display:flex;align-items:center;gap:14px;min-height:64px;margin-top:6px;padding:4px 14px;background:#22211a;border-radius:4px}
+#wmct .wmct-go[hidden]{display:none}
+#wmct .wmct-go i{flex:none;width:52px;font:bold 52px/52px Arial,sans-serif;text-align:center}
+#wmct .wmct-go b{display:block;font-size:22px;line-height:1.2;color:#fff}
+#wmct .wmct-go span{color:#c9c2ac}
 #wmct .wmct-box:not(:empty){margin-top:6px;padding:10px;background:#22211a;border-radius:4px}
 #wmct h4,#wmct-dialog h4{margin:0 0 4px;font-size:15px;color:#ffb627}
 #wmct-dialog h4{margin-top:18px}
