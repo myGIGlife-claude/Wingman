@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Wingman Bazaar
 // @namespace    ocrp.torn
-// @version      1.2.0
-// @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), undercuts it by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more. You check it and tap Torn's own button.
+// @version      1.3.0
+// @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), undercuts it by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more, with links to the shop and to the cheap listing. You check it and tap Torn's own button.
 // @match        https://www.torn.com/bazaar.php*
 // @grant        none
 // @run-at       document-end
@@ -11,6 +11,7 @@
 /*
  * Reads api.torn.com (item market, item value, shop prices, your player id) and weav3r.dev (other players' bazaars; only the item number is sent).
  * It only fills in boxes on the page you are viewing. It never clicks, ticks or submits anything.
+ * The shop and seller buttons are plain links: you do the selling and buying on Torn's own pages.
  */
 
 (function () {
@@ -21,6 +22,13 @@
   const SPOT = 'wmbz:spot';
   const DEFAULTS = { undercut: 1, unit: '$', keep: 1 };
   const SOURCES = { bazaar: 'bazaar', market: 'item market', value: 'item value' };
+  const SHOPS = {
+    "Big Al's Gun Shop": 'bigalgunshop.php', "Bits 'n' Bobs": 'shops.php?step=bitsnbobs', "Sally's Sweet Shop": 'shops.php?step=candy',
+    'TC Clothing': 'shops.php?step=clothes', 'Cyber Force': 'shops.php?step=cyberforce', Docks: 'shops.php?step=docks',
+    'Jewelry Store': 'shops.php?step=jewelry', 'Nikeh Sports': 'shops.php?step=nikeh', 'Pawn Shop': 'shops.php?step=pawnshop',
+    Pharmacy: 'shops.php?step=pharmacy', 'Post Office': 'shops.php?step=postoffice', 'Print Shop': 'shops.php?step=printstore',
+    'Recycling Center': 'shops.php?step=recyclingcenter', 'Super Store': 'shops.php?step=super',
+  };
 
   /* ---- rules (tested in wingman-bazaar.test.mjs) ---- */
 
@@ -89,11 +97,16 @@
       if (d.error === 'Item not found') return { offers: [] };
       if (!Array.isArray(d.listings)) throw new Error('Bazaar prices unavailable');
       if (!myId) myId = await torn('user/basic').then(u => u.profile.id, () => null);
-      return { offers: d.listings.filter(l => l.player_id !== myId), worth: d.market_price }; // never undercut yourself
+      const others = d.listings.filter(l => l.player_id !== myId); // never undercut yourself
+      return {
+        offers: others.map(l => ({ price: l.price, qty: l.quantity, url: `bazaar.php?userId=${l.player_id}&itemId=${id}&highlight=1#/` })),
+        worth: d.market_price,
+      };
     },
     async market(id) {
       const { itemmarket } = await torn(`market/${id}/itemmarket`);
-      return { offers: itemmarket.listings, worth: itemmarket.item.average_price };
+      const url = `page.php?sid=ItemMarket#/market/view=search&itemID=${id}`;
+      return { offers: itemmarket.listings.map(l => ({ price: l.price, qty: l.amount, url })), worth: itemmarket.item.average_price };
     },
     async value(id) {
       const price = (await itemInfo(id)).market_price;
@@ -109,7 +122,7 @@
     if (info.status === 'rejected') missing.push('city shops');
     return {
       shop: info.value ? bestShop(info.value.shops) : null,
-      low: lowest(ok.flatMap(r => r.offers.map(o => ({ price: o.price, from: r.from })))),
+      low: lowest(ok.flatMap(r => r.offers.map(o => ({ ...o, from: r.from })))),
       worth: Math.max(0, ...ok.map(r => r.worth || 0)),
       missing: missing.join(' or '),
     };
@@ -143,18 +156,24 @@
 
     const { low, worth, shop, missing } = await lookup(id);
     const note = missing ? ` Couldn't check the ${missing}.` : '';
-    const shopNote = shop ? ` ${shop.shop} buys it for ${money(shop.sell_price)}.` : '';
-    if (!low) return say(`No price found in the places you picked.${shopNote}${note}`, true);
-    const price = undercutPrice(low.price, cfg);
-    if (price < 1) return say(`The lowest price is ${money(low.price)}. Your undercut is bigger than that.${shopNote}`, true);
+    const price = low ? undercutPrice(low.price, cfg) : 0;
+    const shopWins = shop && shop.sell_price > price;
+    const flip = shopWins && low && low.url && low.price < shop.sell_price; // buy the cheap listing, sell it to the shop
+    const links = [];
+    if (shopWins && SHOPS[shop.shop]) links.push([`Go to ${shop.shop}`, SHOPS[shop.shop]]);
+    if (flip) links.push([`See the ${money(low.price)} listing`, low.url]);
+    const flipNote = flip ? ` Someone is selling ${low.qty.toLocaleString('en-US')} at ${money(low.price)}. Buying and selling to the shop makes ${money((shop.sell_price - low.price) * low.qty)}.` : '';
+    const shopNote = shopWins ? ` ${shop.shop} buys it for ${money(shop.sell_price)}.${flipNote}` : '';
+    if (!low) return say(`No price found in the places you picked.${shopNote}${note}`, true, links);
+    if (price < 1) return say(`The lowest price is ${money(low.price)}. Your undercut is bigger than that.${shopNote}`, true, links);
     // Bad deals take a second tap: a shop pays more, or one joke listing dragged the price to almost nothing.
-    const careful = shop && shop.sell_price > price
-      ? `Better to sell this to ${shop.shop}: it pays ${money(shop.sell_price)} each, and you'd get ${money(price)} here.`
+    const careful = shopWins
+      ? `Better to sell this to ${shop.shop}: it pays ${money(shop.sell_price)} each, and you'd get ${money(price)} here.${flipNote}`
       : price < worth / 2 ? `Careful: ${money(price)} is under half the market value of ${money(worth)}.` : '';
     if (careful && btn.dataset.ok !== String(price)) {
       btn.dataset.ok = String(price);
       btn.textContent = 'Use it?';
-      return say(`${careful} Tap again to use ${money(price)} anyway.${note}`, true);
+      return say(`${careful} Tap again to use ${money(price)} anyway.${note}`, true, links);
     }
 
     prices.forEach(el => { el.value = String(price); }); // Torn keeps a hidden twin of the price box
@@ -215,7 +234,7 @@
 
   const ui = document.createElement('div');
   ui.id = 'wmbz';
-  ui.innerHTML = `<div class="wmbz-msg" hidden><span role="status"></span><button type="button" aria-label="Close">✕</button></div>
+  ui.innerHTML = `<div class="wmbz-msg" hidden><div class="wmbz-body"><span role="status"></span><div class="wmbz-links"></div></div><button type="button" aria-label="Close">✕</button></div>
     <dialog aria-label="Bazaar settings"><form method="dialog">
       <fieldset><legend>Get prices from</legend>
         <label><input type="checkbox" name="from" value="bazaar">Bazaars</label>
@@ -232,13 +251,23 @@
 
   const msg = $('.wmbz-msg');
   let tapped = null;
-  function say(text, warn) {
-    msg.firstChild.textContent = text;
+  let hideMs = 8000;
+  const hideLater = () => { clearTimeout(say.timer); say.timer = setTimeout(() => { msg.hidden = true; }, hideMs); };
+
+  function say(text, warn, links = []) {
+    $('[role=status]').textContent = text;
+    $('.wmbz-links').replaceChildren(...links.map(([label, path]) => {
+      const a = document.createElement('a');
+      a.href = `https://www.torn.com/${path}`;
+      a.target = '_blank'; // a new Torn PDA tab when tabs are on, so what you filled in stays
+      a.textContent = label;
+      return a;
+    }));
+    hideMs = links.length ? 30000 : 8000;
     msg.classList.toggle('warn', !!warn);
     msg.hidden = false;
     msg.style.cssText = '';
-    clearTimeout(say.timer);
-    say.timer = setTimeout(() => { msg.hidden = true; }, 8000);
+    hideLater();
     try { const p = JSON.parse(localStorage.getItem(SPOT)); if (p) moveMsg(p.x, p.y); } catch (e) { /* keep the default spot */ }
     // Step aside if it would cover the button you may need to tap again.
     const m = msg.getBoundingClientRect(), b = tapped && tapped.getBoundingClientRect();
@@ -256,7 +285,7 @@
 
   msg.lastChild.addEventListener('click', () => { msg.hidden = true; });
   msg.addEventListener('pointerdown', e => {
-    if (e.target === msg.lastChild) return;
+    if (e.target.closest('a, button')) return;
     const r = msg.getBoundingClientRect();
     clearTimeout(say.timer);
     msg.setPointerCapture(e.pointerId);
@@ -266,7 +295,7 @@
     };
     msg.onpointerup = msg.onpointercancel = () => {
       msg.onpointermove = msg.onpointerup = msg.onpointercancel = null;
-      say.timer = setTimeout(() => { msg.hidden = true; }, 8000);
+      hideLater();
     };
   });
 
@@ -284,7 +313,10 @@
 #wmbz [hidden]{display:none!important}
 #wmbz .wmbz-msg{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:99999;box-sizing:border-box;width:min(480px,calc(100vw - 24px));display:flex;align-items:center;gap:8px;padding:12px 6px 12px 16px;font-size:18px;background:#17160f;border:1px solid #57523f;border-left:5px solid #b5e35c;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.6);cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
 #wmbz .wmbz-msg.warn{border-left-color:#ff5f3c}
-#wmbz .wmbz-msg span{flex:1}
+#wmbz .wmbz-body{flex:1;min-width:0}
+#wmbz .wmbz-links{display:flex;flex-wrap:wrap;gap:8px}
+#wmbz .wmbz-links a{display:flex;align-items:center;min-height:44px;margin-top:10px;padding:0 12px;box-sizing:border-box;font:bold 15px/1.2 Arial,sans-serif;color:#17160f;background:#ffb627;border-radius:4px;text-decoration:none}
+#wmbz .wmbz-links a+a{color:#ffb627;background:none;box-shadow:inset 0 0 0 1px #ffb627}
 #wmbz .wmbz-msg button{flex:none;width:44px;height:44px;font-size:18px;color:inherit;background:none;border:0;cursor:pointer}
 #wmbz dialog{width:min(340px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;margin:auto;padding:16px;color:#ede7d3;background:#17160f;border:1px solid #2d2b22;border-radius:6px}
 #wmbz dialog::backdrop{background:rgba(0,0,0,.6)}
