@@ -10,8 +10,8 @@ const { readBonus, readBid, spec, closest, gearSummary, sameItem, slotOf } = mod
 const gun = (damage, accuracy, ...bonuses) => spec({ stats: { damage, accuracy, armor: null }, bonuses: bonuses.map(([title, value]) => ({ title, value })) });
 
 test('bonus name and roll come out of the hover text', () => {
-  assert.deepEqual(readBonus('<b>Puncture</b><br/>17% chance of ignoring armor'), { title: 'Puncture', value: 17 });
-  assert.deepEqual(readBonus('<b>Irradiate</b><br/>Applies radiation'), { title: 'Irradiate', value: 0 });
+  assert.deepEqual(readBonus('<b>Puncture</b><br/>17% chance of ignoring armor'), { title: 'Puncture', value: 17, description: '17% chance of ignoring armor' });
+  assert.deepEqual(readBonus('<b>Irradiate</b><br/>Applies radiation'), { title: 'Irradiate', value: 0, description: 'Applies radiation' });
   assert.equal(readBonus('Quality 50%'), null);
   assert.equal(readBonus(null), null);
 });

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Gear Compare
 // @namespace    ocrp.torn
-// @version      2.1.0
+// @version      2.2.0
 // @description  Torn PDA: adds a compare button to each weapon and armor piece in the auction house and on the item market. Shows it side by side with the gear you have equipped, and what the closest matches cost in bazaars, on the item market and at auction.
 // @match        https://www.torn.com/amarket.php*
 // @match        https://www.torn.com/page.php?sid=ItemMarket*
@@ -27,8 +27,9 @@
   function readBonus(title) {
     const m = (title || '').match(/<b>\s*([^<]+?)\s*<\/b>(.*)/is);
     if (!m) return null;
-    const n = m[2].replace(/<[^>]+>/g, ' ').match(/\d+(\.\d+)?/);
-    return { title: m[1], value: n ? Number(n[0]) : 0 };
+    const text = m[2].replace(/<[^>]+>/g, ' ').trim();
+    const n = text.match(/\d+(\.\d+)?/);
+    return { title: m[1], value: n ? Number(n[0]) : 0, description: text };
   }
 
   const readBid = text => Number(((text || '').match(/\$\s*([\d,]+)/) || ['', '0'])[1].replace(/,/g, ''));
@@ -36,7 +37,7 @@
   // One shape for the item on the page, equipped gear, listings and past sales.
   const spec = d => ({
     ...Object.fromEntries(STATS.map(k => [k, (d.stats && d.stats[k]) || 0])),
-    bonuses: (d.bonuses || []).map(b => ({ title: b.title, value: b.value })),
+    bonuses: (d.bonuses || []).map(b => ({ title: b.title, value: b.value, description: b.description || '' })),
   });
 
   const bonusOf = (s, title) => s.bonuses.find(b => b.title.toLowerCase() === title.toLowerCase());
@@ -194,7 +195,7 @@
     const n = [...tile.querySelectorAll('[class*="property___"] [class*="value___"]')].map(e => parseFloat(e.textContent) || 0);
     if (!id || !n[0]) return null;
     const bonuses = [...tile.querySelectorAll('[data-bonus-attachment-title]')].map(e => ({
-      title: e.dataset.bonusAttachmentTitle, value: Number(((e.dataset.bonusAttachmentDescription || '').match(/\d+(\.\d+)?/) || [0])[0]),
+      title: e.dataset.bonusAttachmentTitle, value: Number(((e.dataset.bonusAttachmentDescription || '').match(/\d+(\.\d+)?/) || [0])[0]), description: e.dataset.bonusAttachmentDescription,
     }));
     const name = tile.querySelector('[class*="name___"]');
     const price = tile.querySelector('[class*="priceAndTotal___"]');
@@ -239,7 +240,28 @@
 
   const LABELS = { damage: 'Damage', accuracy: 'Accuracy', armor: 'Armor', coverage: 'Coverage' };
   const num = n => (n ? String(Math.round(n * 100) / 100) : '–');
-  const bonusList = s => s.bonuses.map(bonusText).join(', ') || 'No bonus';
+
+  const info = el('dialog');
+  info.setAttribute('aria-labelledby', 'wmac-info-title');
+  info.innerHTML = '<form method="dialog"><b id="wmac-info-title">What the bonuses do</b><div class="wmac-list"></div><button>Back</button></form>';
+  ui.append(info);
+
+  // The bonus names as a button. It opens what they do, next to the other items in the list ([name, spec] each).
+  function bonusButton(s, items) {
+    if (!s.bonuses.length) return el('span', '', 'No bonus');
+    const b = el('button', 'wmac-bonus', s.bonuses.map(bonusText).join(', '));
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      info.querySelector('.wmac-list').replaceChildren(...items.flatMap(([name, x]) => [
+        el('h5', '', name),
+        ...(x.bonuses.length ? x.bonuses.flatMap(y => [el('p', 'wmac-say', bonusText(y)), el('p', '', y.description || 'Torn gave no description.')]) : [el('p', '', 'No bonus')]),
+      ]));
+      info.showModal();
+    });
+    return b;
+  }
+
+  const wornPair = worn => (worn ? [[`Your ${worn.name}`, worn.spec]] : []);
 
   function table(head, rows) {
     const t = el('table');
@@ -258,15 +280,20 @@
       tr.append(th, el('td', d > 0 ? 'up' : '', a), el('td', d < 0 ? 'up' : '', b));
       return tr;
     };
+    const both = [['This one', item], ...wornPair(worn)];
+    const bonus = line('Bonus', '', '', 0);
+    bonus.children[1].append(bonusButton(item, both));
+    bonus.children[2].append(bonusButton(worn.spec, both));
     return table(['', 'This one', `Your ${worn.name}`], [
       ...Object.keys(LABELS).filter(k => item[k] || worn.spec[k]).map(k => line(LABELS[k], num(item[k]), num(worn.spec[k]), (item[k] || 0) - (worn.spec[k] || 0))),
-      line('Bonus', bonusList(item), bonusList(worn.spec), 0),
+      bonus,
     ]);
   }
 
   // The tapped item on top, then the matches, so every column reads straight down.
-  function offerTable(item, offers) {
+  function offerTable(item, offers, worn) {
     const stats = STATS.filter(k => item.spec[k]);
+    const base = [['This one', item.spec], ...wornPair(worn)];
     const line = (o, cls) => {
       const tr = el('tr', cls);
       const price = el('td');
@@ -275,7 +302,7 @@
         a.href = `https://www.torn.com/${o.url}`;
         a.target = '_blank'; // a new Torn PDA tab when tabs are on
       }
-      price.append(a, el('span', '', bonusList(o.spec)), el('small', '', o.from));
+      price.append(a, bonusButton(o.spec, cls ? base : [[`${o.price ? money(o.price) : 'No price'}, ${o.from}`, o.spec], ...base]), el('small', '', o.from));
       tr.append(price, ...stats.map(k => el('td', '', num(o.spec[k]))));
       return tr;
     };
@@ -318,6 +345,7 @@
           out.push(el('p', 'wmac-say', gearSummary(mineSpec, worn.spec)), gearTable(mineSpec, worn));
         } else out.push(el('p', 'wmac-say', 'You have nothing equipped in this slot.'));
       }
+      if (item.spec.bonuses.length || (worn && worn.spec.bonuses.length)) out.push(el('p', '', 'Tap any bonus to see what it does.'));
       const groups = [
         ['On sale now', 'on sale', onSale],
         ['In other auctions now', '', auctions],
@@ -327,7 +355,7 @@
       const says = groups.filter(g => g.label && g.near.length && g.near[0].d < 100) // 100 or more: its bonuses differ, so the price says little
         .map(g => el('p', 'wmac-say', `Closest match ${g.label}: ${money(g.near[0].price)}${item.bid ? `, ${gap(g.near[0].price, item.bid)}` : ''}.`));
       out.push(...(says.length ? says : [el('p', 'wmac-say', `No ${item.name} with the same bonus found on sale or in recent sales.`)]));
-      for (const g of groups) out.push(el('h5', '', g.title), g.near.length ? offerTable(item, g.near) : el('p', '', 'None like this one.'));
+      for (const g of groups) out.push(el('h5', '', g.title), g.near.length ? offerTable(item, g.near, worn) : el('p', '', 'None like this one.'));
       if (groups.some(g => g.near.some(o => o.url))) out.push(el('p', '', 'Closest matches come first. Tap a yellow price to see that listing.'));
     } catch (err) { out = [`${err.message}. Close this and try again.`]; }
     if (mine !== run) return;
@@ -355,9 +383,9 @@
   style.textContent = `
 .wmac-btn{clear:both;display:block;box-sizing:border-box;width:calc(100% - 16px);min-height:36px;margin:4px 8px 8px;font:bold 13px/1 Arial,sans-serif;color:#17160f;background:#ffb627;border:0;border-radius:4px;cursor:pointer}
 .wmac-btn.wmac-vs{position:absolute;top:0;left:0;z-index:5;width:40px;min-height:32px;margin:0}
-#wmac{width:min(480px,calc(100vw - 24px));max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;margin:auto;padding:16px;font:14px/1.4 Arial,sans-serif;color:#ede7d3;background:#17160f;border:1px solid #2d2b22;border-radius:6px}
-#wmac::backdrop{background:rgba(0,0,0,.6)}
-#wmac #wmac-title{font-size:18px}
+#wmac,#wmac dialog{width:min(480px,calc(100vw - 24px));max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;margin:auto;padding:16px;font:14px/1.4 Arial,sans-serif;color:#ede7d3;background:#17160f;border:1px solid #2d2b22;border-radius:6px}
+#wmac::backdrop,#wmac dialog::backdrop{background:rgba(0,0,0,.6)}
+#wmac #wmac-title,#wmac #wmac-info-title{font-size:18px}
 #wmac p{margin:4px 0 10px;color:#b5ae98}
 #wmac .wmac-say{color:#ede7d3;font-size:15px}
 #wmac .wmac-warn{color:#ff8f75}
@@ -374,6 +402,7 @@
 #wmac tr.this td:first-child{box-shadow:-6px 0 #2d2b22}
 #wmac td b,#wmac td a{font-weight:bold}
 #wmac td a{display:block;margin:-8px 0 0;padding:8px 0 0;color:#ffb627;text-decoration:underline}
+#wmac .wmac-bonus{display:block;min-height:36px;padding:4px 0;font:inherit;text-align:left;color:#ffb627;background:none;border:0;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
 #wmac td span,#wmac td small{display:block}
 #wmac td small{font-size:12px;color:#b5ae98}
 #wmac form>button{width:100%;height:44px;font:bold 14px/1 Arial,sans-serif;color:#17160f;background:#ffb627;border:0;border-radius:4px;cursor:pointer}`;

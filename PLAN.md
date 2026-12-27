@@ -37,6 +37,7 @@ Worker LIVE at https://wingman.mygiglife.workers.dev (D1 5649ef47, R2 wingman-re
 - [x] 2026-12-27 Wingman Auction Item Compare userscript v1.0.0 (separate script, amarket.php): closest bazaar/item market/past auction matches vs the bid. Tested on a mock page with live API data; needs Jonathan's screenshot of the real auction page.
 - [x] 2026-12-27 v2.0.0, renamed Wingman Gear Compare: vs equipped gear (user/equipment, slot from torn/{ids}/items), better/worse/lacks on every match, other running auctions, VS button on item market tiles. Tested on mock pages with live API data; real page layouts (both) still need Jonathan's screenshot.
 - [x] 2026-12-27 Gear Compare v2.1.0: Jonathan found the better/worse lists confusing; now two questions (better than yours? price good?) with side-by-side tables. Auction page button and reading confirmed on his real page; item market page still needs a screenshot.
+- [x] 2026-12-27 Gear Compare v2.2.0: tap a bonus for a popup with what it does, next to this item's and the equipped item's bonuses (text comes with each item from Torn; torn/itembonuses lists all).
 
 ## Decisions
 - 2026-10-24: No workers attached, no gcloud/firebase CLI on server; building code myself. GCP work goes through the clauderc service account (cannot grant roles or link billing).
