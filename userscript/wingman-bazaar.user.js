@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Wingman Bazaar
 // @namespace    ocrp.torn
-// @version      1.6.1
-// @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), undercuts it by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more, with links to the shop and to the cheap listing. Shop deals lists everything selling in bazaars for less than a city shop pays. Sell to shops lists your own items that a city shop pays more for, and the list follows you into the shop. You check it and tap Torn's own button.
+// @version      1.7.0
+// @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), undercuts it by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more, with links to the shop and to the cheap listing. Shop deals lists everything selling in bazaars for less than a city shop pays. Sell to shops lists your own items that a city shop pays more for, and every shop page shows what to sell there. You check it and tap Torn's own button.
 // @match        https://www.torn.com/bazaar.php*
 // @match        https://www.torn.com/shops.php*
 // @match        https://www.torn.com/bigalgunshop.php*
@@ -24,7 +24,7 @@
   const SPOT = 'wmbz:spot';
   const WENT = 'wmbz:went'; // item id -> when you sold it to a shop, in seconds
   const SALES = 'wmbz:sales'; // the last Sell to shops list, for the shop pages
-  const REOPEN = 'wmbz:reopen'; // when you were last in a shop with that list, in seconds
+  const REOPEN = 'wmbz:reopen'; // when you left that list for a shop, in seconds
   const DEFAULTS = { undercut: 1, unit: '$', keep: 1 };
   const SOURCES = { bazaar: 'bazaar', market: 'item market', value: 'item value' };
   const SHOPS = {
@@ -314,6 +314,22 @@
     return a;
   }
 
+  async function prices() {
+    const [b, t] = await Promise.all([getJSON('https://weav3r.dev/api/marketplace'), torn('torn/items')]);
+    if (!Array.isArray(b.items)) throw new Error('Bazaar prices unavailable');
+    return [b.items, t.items];
+  }
+
+  // Reads your items, works out what to sell to shops, and saves it for the shop pages.
+  async function findSales() {
+    const [[b, t], ...mine] = await Promise.all([prices(), ...INVENTORY.map(c => inventory(c))]);
+    const went = loadWent();
+    const [held, sales] = [true, false].map(h => shopSales(mine.flat().filter(o => justSold(o, went) === h), b, t, cfg));
+    const saved = { at: now(), items: sales.map(d => ({ id: d.id, name: d.name, qty: d.qty, pays: d.shop.sell_price, gain: (d.shop.sell_price - d.here) * d.qty, shop: d.shop.shop })) };
+    store(SALES, saved);
+    return { held, sales, saved };
+  }
+
   async function showList(title, intro, empty, load) {
     const list = $('.wmbz-list');
     $('#wmbz-title').textContent = title;
@@ -323,31 +339,24 @@
     const run = showList.run = {}; // a slow answer must not land in a list opened later
     let rows;
     try {
-      const [b, t, more] = await Promise.all([getJSON('https://weav3r.dev/api/marketplace'), torn('torn/items'), load.fetch && load.fetch()]);
-      if (!Array.isArray(b.items)) throw new Error('Bazaar prices unavailable');
-      rows = load.rows(b.items, t.items, more);
+      rows = await load();
     } catch (err) { rows = [`${err.message}. Close this and try again.`]; }
     if (run === showList.run) list.replaceChildren(...(rows.length ? rows : [empty]));
   }
 
   const showDeals = () => showList('Shop deals', 'Bazaar items that cost less than a Torn City shop pays. Tap one to see who is selling it.',
-    'Nothing is selling below shop price right now.', { rows: (b, t) => shopDeals(b, t).map(dealRow) });
+    'Nothing is selling below shop price right now.', async () => shopDeals(...await prices()).map(dealRow));
 
   const showSales = () => showList('Sell to shops', "Your items that a Torn City shop pays more for than you'd get in your bazaar. Tap one to check today's price and go to the shop, where this list shows everything to sell there. Weapons and armor with a special bonus can be worth much more, so check those first. Torn updates your item list about every 15 minutes, so something you just sold elsewhere can still show.",
-    'No shop pays more for anything you have right now.', {
-      fetch: () => Promise.all(INVENTORY.map(c => inventory(c))),
-      rows: (b, t, mine) => {
-        const went = loadWent();
-        const [held, sales] = [true, false].map(h => shopSales(mine.flat().filter(o => justSold(o, went) === h), b, t, cfg));
-        store(SALES, { at: now(), back: location.href, items: sales.map(d => ({ id: d.id, name: d.name, qty: d.qty, pays: d.shop.sell_price, gain: (d.shop.sell_price - d.here) * d.qty, shop: d.shop.shop })) });
-        const rows = sales.map(saleRow);
-        if (held.length) {
-          const p = document.createElement('p');
-          p.textContent = `Hidden because you just sold them: ${held.map(d => d.name).join(', ')}. Any you still have come back when Torn updates your list, in about 15 minutes.`;
-          rows.push(p);
-        }
-        return rows;
-      },
+    'No shop pays more for anything you have right now.', async () => {
+      const { held, sales } = await findSales();
+      const rows = sales.map(saleRow);
+      if (held.length) {
+        const p = document.createElement('p');
+        p.textContent = `Hidden because you just sold them: ${held.map(d => d.name).join(', ')}. Any you still have come back when Torn updates your list, in about 15 minutes.`;
+        rows.push(p);
+      }
+      return rows;
     });
 
   const now = () => Math.floor(Date.now() / 1000);
@@ -394,22 +403,27 @@
       if (price >= pays) return [`Keep it for your bazaar: you'd get ${money(price)} each there now.${note}`];
       const today = price < 1 ? 'No bazaar price to compare right now.' : `You'd get ${money(price)} each in your bazaar now.`;
       const careful = worth > pays ? ` The market value is ${money(worth)}, so waiting for a buyer could pay more.` : '';
-      return [`${today}${careful}${note}`, ...shopLink(d.shop)];
+      const go = shopLink(d.shop);
+      for (const a of go) {
+        a.target = ''; // same tab, so going back from the shop lands on this list
+        a.addEventListener('click', () => store(REOPEN, now()));
+      }
+      return [`${today}${careful}${note}`, ...go];
     });
   }
 
   // On a shop's own page: what to sell there, and the way back to the full list.
   function shopPanel(shop) {
-    const saved = load(SALES);
-    if (!sellHere(saved, shop, loadWent(), now()).length) return;
-    store(REOPEN, now());
+    let saved = load(SALES);
     const panel = document.createElement('section');
     panel.className = 'wmbz-shop';
     panel.setAttribute('aria-label', 'Sell here');
     panel.innerHTML = '<button type="button" class="wmbz-head" aria-expanded="true"></button><div class="wmbz-list"></div><div class="wmbz-links"><a>Back to my list</a></div>';
     const [head, list, foot] = panel.children;
-    foot.firstChild.href = saved.back; // same tab: the bazaar reopens the list
+    foot.firstChild.href = 'https://www.torn.com/bazaar.php#/add'; // same tab: the bazaar reopens the list
+    foot.firstChild.addEventListener('click', () => store(REOPEN, now()));
     head.addEventListener('click', () => {
+      if (!saved) return find();
       list.hidden = !list.hidden;
       head.setAttribute('aria-expanded', String(!list.hidden));
     });
@@ -417,7 +431,9 @@
 
     function draw() {
       const left = sellHere(saved, shop, loadWent(), saved.at); // stays up for the whole visit
-      head.textContent = left.length ? `Sell here: ${left.length} item${left.length > 1 ? 's' : ''}, +${money(left.reduce((n, i) => n + i.gain, 0))}` : 'All sold here';
+      const any = saved.items.some(i => i.shop === shop);
+      document.body.style.paddingBottom = left.length ? '45vh' : '120px'; // room to scroll the shop clear of the panel
+      head.textContent = !any ? 'Nothing of yours to sell here' : left.length ? `Sell here: ${left.length} item${left.length > 1 ? 's' : ''}, +${money(left.reduce((n, i) => n + i.gain, 0))}` : 'All sold here';
       list.replaceChildren(...left.map(i => {
         const row = document.createElement('div');
         row.innerHTML = '<b></b><i></i><span></span><button type="button">Sold</button>';
@@ -450,11 +466,20 @@
     new MutationObserver(ms => {
       if (ms.every(m => panel.contains(m.target))) return;
       clearTimeout(timer);
-      timer = setTimeout(() => mark(sellHere(saved, shop, loadWent(), saved.at)), 1000); // let Torn finish redrawing its list
+      timer = setTimeout(() => saved && mark(sellHere(saved, shop, loadWent(), saved.at)), 1000); // let Torn finish redrawing its list
     }).observe(document.body, { childList: true, subtree: true });
     ui.append(panel);
-    document.body.style.paddingBottom = '45vh'; // room to scroll the shop clear of the panel
-    draw();
+
+    // No list from the last hour: make one here, so any way into the shop works.
+    async function find() {
+      if (head.disabled) return;
+      head.disabled = true;
+      head.textContent = 'Checking your items…';
+      try { saved = (await findSales()).saved; draw(); } catch (err) { head.textContent = `${err.message}. Tap to try again.`; }
+      head.disabled = false;
+    }
+    if (saved && now() - saved.at < 3600) draw();
+    else { saved = null; find(); }
   }
 
   // Coming back from a shop: open the list again, without what was sold.
