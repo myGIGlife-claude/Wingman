@@ -5,18 +5,12 @@ import { readFileSync } from 'node:fs';
 
 const mod = { exports: {} };
 new Function('module', 'document', readFileSync(new URL('./wingman-bazaar.user.js', import.meta.url), 'utf8'))(mod, undefined);
-const { findLowest, undercutPrice, ownedCount, cleanCfg } = mod.exports;
+const { lowest, undercutPrice, ownedCount, cleanCfg } = mod.exports;
 
-test('lowest price comes from either source, or the only one that has it', () => {
-  assert.deepEqual(findLowest([{ price: 900 }], [{ price: 850, player_id: 2 }], 1), { price: 850, from: 'bazaar' });
-  assert.deepEqual(findLowest([{ price: 800 }], [{ price: 850, player_id: 2 }], 1), { price: 800, from: 'item market' });
-  assert.deepEqual(findLowest([{ price: 900 }], [], 1), { price: 900, from: 'item market' });
-  assert.deepEqual(findLowest([], [{ price: 850, player_id: 2 }], 1), { price: 850, from: 'bazaar' });
-  assert.equal(findLowest([], [], 1), null);
-});
-
-test('your own bazaar listing is ignored', () => {
-  assert.equal(findLowest([], [{ price: 700, player_id: 1 }, { price: 850, player_id: 2 }], 1).price, 850);
+test('lowest price wins, whichever place it came from', () => {
+  assert.equal(lowest([{ price: 900, from: 'item market' }, { price: 850, from: 'bazaar' }]).from, 'bazaar');
+  assert.equal(lowest([{ price: 0, from: 'item value' }, { price: 900, from: 'item market' }]).price, 900);
+  assert.equal(lowest([]), null);
 });
 
 test('undercut in dollars and percent', () => {
@@ -33,7 +27,8 @@ test('owned count on phone and wide layouts', () => {
 });
 
 test('bad settings fall back to safe ones', () => {
-  assert.deepEqual(cleanCfg({}), { undercut: 1, unit: '$', keep: 1 });
-  assert.deepEqual(cleanCfg({ undercut: '2.5', unit: '%', keep: '0' }), { undercut: 2.5, unit: '%', keep: 0 });
-  assert.deepEqual(cleanCfg({ undercut: '150', unit: '%', keep: '-3' }), { undercut: 1, unit: '%', keep: 1 });
+  const from = ['bazaar', 'market'];
+  assert.deepEqual(cleanCfg({}), { undercut: 1, unit: '$', keep: 1, from });
+  assert.deepEqual(cleanCfg({ undercut: '2.5', unit: '%', keep: '0', from: ['value', 'junk'] }), { undercut: 2.5, unit: '%', keep: 0, from: ['value'] });
+  assert.deepEqual(cleanCfg({ undercut: '150', unit: '%', keep: '-3', from: [] }), { undercut: 1, unit: '%', keep: 1, from });
 });

@@ -1,15 +1,15 @@
 // ==UserScript==
 // @name         Wingman Bazaar
 // @namespace    ocrp.torn
-// @version      1.0.0
-// @description  Torn PDA: adds a Fill button to each item on "Add items to your bazaar". Finds the lowest price on the item market and in bazaars, undercuts it by your $ or %, and fills in all but the number you keep. You check it and tap Torn's own button.
+// @version      1.1.0
+// @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), undercuts it by your $ or %, and fills in all but the number you keep, or all of them. You check it and tap Torn's own button.
 // @match        https://www.torn.com/bazaar.php*
 // @grant        none
 // @run-at       document-end
 // ==/UserScript==
 
 /*
- * Reads api.torn.com (item market, your player id) and weav3r.dev (other players' bazaars; only the item number is sent).
+ * Reads api.torn.com (item market, item value, your player id) and weav3r.dev (other players' bazaars; only the item number is sent).
  * It only fills in boxes on the page you are viewing. It never clicks, ticks or submits anything.
  */
 
@@ -18,18 +18,13 @@
 
   const PDA_KEY = '###PDA-APIKEY###'; // Torn PDA swaps this for your key. Keep it the only copy of that text in the file.
   const STORE = 'wmbz:cfg';
+  const SPOT = 'wmbz:spot';
   const DEFAULTS = { undercut: 1, unit: '$', keep: 1 };
+  const SOURCES = { bazaar: 'bazaar', market: 'item market', value: 'item value' };
 
   /* ---- rules (tested in wingman-bazaar.test.mjs) ---- */
 
-  // Lowest price over both sources; bazaar listings of your own don't count, or you'd undercut yourself.
-  function findLowest(market, bazaar, myId) {
-    const all = [
-      ...market.map(l => ({ price: l.price, from: 'item market' })),
-      ...bazaar.filter(l => l.player_id !== myId).map(l => ({ price: l.price, from: 'bazaar' })),
-    ].filter(l => l.price > 0);
-    return all.reduce((a, b) => (a && a.price <= b.price ? a : b), null);
-  }
+  const lowest = offers => offers.filter(o => o.price > 0).reduce((a, b) => (a && a.price <= b.price ? a : b), null);
 
   function undercutPrice(price, cfg) {
     return Math.floor(cfg.unit === '%' ? price * (100 - cfg.undercut) / 100 : price - cfg.undercut);
@@ -45,14 +40,16 @@
   function cleanCfg(c) {
     const num = (v, max, d) => (v !== '' && v != null && Number(v) >= 0 && Number(v) <= max ? Number(v) : d);
     const unit = c.unit === '%' ? '%' : '$';
+    const from = Object.keys(SOURCES).filter(k => (c.from || []).includes(k));
     return {
       unit,
+      from: from.length ? from : ['bazaar', 'market'],
       undercut: num(c.undercut, unit === '%' ? 99 : 1e12, DEFAULTS.undercut),
       keep: Math.floor(num(c.keep, 1e9, DEFAULTS.keep)),
     };
   }
 
-  if (typeof document === 'undefined') { module.exports = { findLowest, undercutPrice, ownedCount, cleanCfg }; return; }
+  if (typeof document === 'undefined') { module.exports = { lowest, undercutPrice, ownedCount, cleanCfg }; return; }
 
   /* ---- data ---- */
 
@@ -74,22 +71,33 @@
     return d;
   }
 
-  async function bazaars(id) {
-    const d = await getJSON(`https://weav3r.dev/api/marketplace/${id}`);
-    if (d.error === 'Item not found') return { listings: [] };
-    if (!Array.isArray(d.listings)) throw new Error('Bazaar prices unavailable');
-    return d;
-  }
+  // Each source gives its offers, plus Torn's market value when the reply has it.
+  const FETCH = {
+    async bazaar(id) {
+      const d = await getJSON(`https://weav3r.dev/api/marketplace/${id}`);
+      if (d.error === 'Item not found') return { offers: [] };
+      if (!Array.isArray(d.listings)) throw new Error('Bazaar prices unavailable');
+      if (!myId) myId = await torn('user/basic').then(u => u.profile.id, () => null);
+      return { offers: d.listings.filter(l => l.player_id !== myId), worth: d.market_price }; // never undercut yourself
+    },
+    async market(id) {
+      const { itemmarket } = await torn(`market/${id}/itemmarket`);
+      return { offers: itemmarket.listings, worth: itemmarket.item.average_price };
+    },
+    async value(id) {
+      const price = (await torn(`torn/${id}/items`)).items[0].value.market_price;
+      return { offers: [{ price }], worth: price };
+    },
+  };
 
   async function lookup(id) {
-    if (!myId) myId = await torn('user/basic').then(d => d.profile.id, () => null);
-    const [m, b] = await Promise.allSettled([torn(`market/${id}/itemmarket`), bazaars(id)]);
-    if (m.status === 'rejected' && b.status === 'rejected') throw m.reason;
-    const im = m.value && m.value.itemmarket;
+    const res = await Promise.allSettled(cfg.from.map(k => FETCH[k](id)));
+    if (res.every(r => r.status === 'rejected')) throw res[0].reason;
+    const ok = res.map((r, i) => ({ ...r.value, from: SOURCES[cfg.from[i]] })).filter(r => r.offers);
     return {
-      low: findLowest((im && im.listings) || [], (b.value && b.value.listings) || [], myId),
-      worth: (b.value && b.value.market_price) || (im && im.item && im.item.average_price) || 0,
-      missing: m.status === 'rejected' ? 'item market' : b.status === 'rejected' ? 'bazaars' : '',
+      low: lowest(ok.flatMap(r => r.offers.map(o => ({ price: o.price, from: r.from })))),
+      worth: Math.max(0, ...ok.map(r => r.worth || 0)),
+      missing: cfg.from.filter((k, i) => res[i].status === 'rejected').map(k => SOURCES[k]).join(' or '),
     };
   }
 
@@ -104,11 +112,11 @@
 
   function rowText(row) {
     const c = row.querySelector('.name-wrap').cloneNode(true);
-    c.querySelectorAll('.wmbz-fill').forEach(e => e.remove());
+    c.querySelectorAll('.wmbz-btns').forEach(e => e.remove());
     return c.textContent;
   }
 
-  async function fill(row, btn) {
+  async function fill(row, btn, keep) {
     const id = Number((row.querySelector('.image-wrap img').src.match(/\/(\d+)\//) || [])[1]);
     const prices = row.querySelectorAll('.price input');
     const qty = row.querySelector('.amount input:not([type="checkbox"])'); // single items have a tick box instead
@@ -116,12 +124,12 @@
     if (row.querySelector('.image-wrap[class*="glow-"]')) return say('This item has a special bonus, so the normal price would be too low. Price it yourself.', true);
 
     const owned = ownedCount(rowText(row));
-    const sell = owned - cfg.keep;
-    if (qty && sell < 1) return say(`You have ${owned} and keep ${cfg.keep}, so there is nothing to sell.`, true);
+    const sell = owned - keep;
+    if (qty && sell < 1) return say(`You have ${owned} and keep ${keep}. Tap All to sell ${owned > 1 ? 'them' : 'it'} anyway.`, true);
 
     const { low, worth, missing } = await lookup(id);
-    const note = missing ? ` Couldn't check ${missing}.` : '';
-    if (!low) return say(`Nobody is selling this right now, so there is no price to undercut.${note}`, true);
+    const note = missing ? ` Couldn't check the ${missing} price.` : '';
+    if (!low) return say(`No price found in the places you picked.${note}`, true);
     const price = undercutPrice(low.price, cfg);
     if (price < 1) return say(`The lowest price is ${money(low.price)}. Your undercut is bigger than that.`, true);
     // One joke listing could make you sell for almost nothing, so a very low price takes a second tap.
@@ -136,88 +144,152 @@
     if (qty) setInput(qty, sell);
     delete btn.dataset.ok;
     btn.textContent = 'Filled';
-    say(`${qty ? `${sell.toLocaleString('en-US')} at ${money(price)}` : `${money(price)}. Tick the box to add it`}. Lowest: ${money(low.price)} (${low.from}).${note}`, !!missing);
+    say(`${qty ? `Selling ${sell.toLocaleString('en-US')} of ${owned.toLocaleString('en-US')} at ${money(price)}` : `${money(price)}. Tick the box to add it`}. Lowest: ${money(low.price)} (${low.from}).${note}`, !!missing);
+  }
+
+  function button(row, label, keep) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = btn.dataset.label = label;
+    btn.addEventListener('click', async e => {
+      e.preventDefault();
+      e.stopPropagation(); // the row itself opens the item details
+      for (const b of btn.parentNode.children) { b.disabled = true; b.textContent = b.dataset.label; }
+      btn.textContent = '…';
+      try { await fill(row, btn, keep()); } catch (err) { say(`${err.message}. Try again.`, true); }
+      if (btn.textContent === '…') btn.textContent = label;
+      for (const b of btn.parentNode.children) b.disabled = false;
+    });
+    return btn;
   }
 
   function addButtons() {
-    const rows = document.querySelectorAll('ul.items-cont li.clearfix:not(.disabled)');
-    for (const row of rows) {
+    for (const row of document.querySelectorAll('ul.items-cont li.clearfix:not(.disabled)')) {
       const name = row.querySelector('.title-wrap .name-wrap');
-      if (!name || row.querySelector('.wmbz-fill') || !row.querySelector('.price input') || !row.querySelector('.image-wrap img')) continue;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'wmbz-fill';
-      btn.textContent = 'Fill';
-      btn.addEventListener('click', async e => {
-        e.preventDefault();
-        e.stopPropagation(); // the row itself opens the item details
-        btn.disabled = true;
-        btn.textContent = '…';
-        try { await fill(row, btn); } catch (err) { say(`${err.message}. Try again.`, true); }
-        if (btn.textContent === '…') btn.textContent = 'Fill';
-        btn.disabled = false;
-      });
-      name.appendChild(btn);
+      if (!name || row.querySelector('.wmbz-btns') || !row.querySelector('.price input') || !row.querySelector('.image-wrap img')) continue;
+      const box = document.createElement('span');
+      box.className = 'wmbz-btns';
+      box.append(button(row, 'Fill', () => cfg.keep));
+      const stack = row.querySelector('.amount input:not([type="checkbox"])');
+      if (stack) box.append(button(row, 'All', () => 0));
+      // Torn's wide layout has empty space beside the item value; weapons use it for stats.
+      const info = stack && window.innerWidth >= 785 && row.querySelector('.info-wrap');
+      (info || name).classList.add('wmbz-host');
+      (info || name).append(box);
     }
-    ui.hidden = !document.querySelector('.wmbz-fill');
+    placeLink();
   }
+
+  // Settings link sits in Torn's "Add items to your Bazaar" title bar, or above the list if that bar is gone.
+  function placeLink() {
+    const shown = document.querySelector('.wmbz-btns');
+    if (!shown) return link.remove();
+    if (link.isConnected) return;
+    const bar = [...document.querySelectorAll('.title-black')].find(e => /add items to your bazaar/i.test(e.textContent));
+    if (bar) bar.append(link); else shown.closest('ul').before(link);
+  }
+
+  const link = document.createElement('button');
+  link.type = 'button';
+  link.className = 'wmbz-link';
+  link.textContent = '⚙ Settings';
 
   const ui = document.createElement('div');
   ui.id = 'wmbz';
-  ui.hidden = true;
-  ui.innerHTML = `<div class="wmbz-msg" role="status" hidden></div>
-    <button type="button" class="wmbz-open"></button>
+  ui.innerHTML = `<div class="wmbz-msg" hidden><span role="status"></span><button type="button" aria-label="Close">✕</button></div>
     <dialog aria-label="Bazaar settings"><form method="dialog">
+      <fieldset><legend>Get prices from</legend>
+        <label><input type="checkbox" name="from" value="bazaar">Bazaars</label>
+        <label><input type="checkbox" name="from" value="market">Item market</label>
+        <label><input type="checkbox" name="from" value="value">Item value</label>
+        <p>Your undercut comes off the lowest price found in the places you tick.</p>
+        <p class="wmbz-err" role="alert" hidden>Tick at least one.</p></fieldset>
       <label>Undercut by<span><input name="undercut" type="number" inputmode="decimal" min="0" step="any" required>
         <select name="unit" aria-label="Dollars or percent"><option>$</option><option>%</option></select></span></label>
       <label>Keep this many of each item<input name="keep" type="number" inputmode="numeric" min="0" step="1" required></label>
+      <p>Fill keeps this many. All sells every one.</p>
       <button>Save</button></form></dialog>`;
   const $ = sel => ui.querySelector(sel);
 
+  const msg = $('.wmbz-msg');
   function say(text, warn) {
-    const m = $('.wmbz-msg');
-    m.textContent = text;
-    m.classList.toggle('warn', !!warn);
-    m.hidden = false;
+    msg.firstChild.textContent = text;
+    msg.classList.toggle('warn', !!warn);
+    msg.hidden = false;
     clearTimeout(say.timer);
-    say.timer = setTimeout(() => { m.hidden = true; }, 8000);
+    say.timer = setTimeout(() => { msg.hidden = true; }, 8000);
+    try { const p = JSON.parse(localStorage.getItem(SPOT)); if (p) moveMsg(p.x, p.y); } catch (e) { /* keep the default spot */ }
   }
 
-  function showCfg() {
-    const under = cfg.unit === '%' ? `${cfg.undercut}%` : money(cfg.undercut);
-    $('.wmbz-open').textContent = `⚙ ${under} under · keep ${cfg.keep}`;
+  function moveMsg(x, y) {
+    x = Math.max(0, Math.min(x, window.innerWidth - msg.offsetWidth));
+    y = Math.max(0, Math.min(y, window.innerHeight - msg.offsetHeight));
+    Object.assign(msg.style, { left: `${x}px`, top: `${y}px`, transform: 'none' });
+    return { x, y };
   }
+
+  msg.lastChild.addEventListener('click', () => { msg.hidden = true; });
+  msg.addEventListener('pointerdown', e => {
+    if (e.target === msg.lastChild) return;
+    const r = msg.getBoundingClientRect();
+    clearTimeout(say.timer);
+    msg.setPointerCapture(e.pointerId);
+    msg.onpointermove = m => {
+      const spot = moveMsg(r.left + m.clientX - e.clientX, r.top + m.clientY - e.clientY);
+      try { localStorage.setItem(SPOT, JSON.stringify(spot)); } catch (err) { /* it just won't be remembered */ }
+    };
+    msg.onpointerup = msg.onpointercancel = () => {
+      msg.onpointermove = msg.onpointerup = msg.onpointercancel = null;
+      say.timer = setTimeout(() => { msg.hidden = true; }, 8000);
+    };
+  });
 
   const style = document.createElement('style');
   style.textContent = `
-.wmbz-fill,#wmbz button{font:bold 13px/1 Arial,sans-serif;color:#17160f;background:#ffb627;border:0;border-radius:4px;cursor:pointer}
-.wmbz-fill{float:right;min-width:52px;height:30px;padding:0 8px;margin:1px 6px 0;position:relative;z-index:5}
-.wmbz-fill:disabled{opacity:.6}
-#wmbz{position:fixed;left:10px;right:10px;bottom:120px;z-index:99999;pointer-events:none;font:14px/1.4 Arial,sans-serif;color:#ede7d3}
-#wmbz[hidden],#wmbz [hidden]{display:none}
-#wmbz>*{pointer-events:auto}
-#wmbz .wmbz-msg{max-width:420px;margin-bottom:8px;padding:10px 12px;background:#17160f;border:1px solid #2d2b22;border-left:3px solid #b5e35c;border-radius:4px}
+.wmbz-host{display:flex!important;align-items:center;gap:4px}
+.wmbz-host>.t-overflow{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wmbz-btns{display:flex;flex:none;gap:6px;margin:0 6px 0 auto;position:relative;z-index:5}
+.wmbz-btns button,#wmbz form button{font:bold 13px/1 Arial,sans-serif;color:#17160f;background:#ffb627;border:0;border-radius:4px;cursor:pointer}
+.wmbz-btns button{min-width:48px;height:30px;padding:0 8px}
+.wmbz-btns button+button{color:#ffb627;background:#17160f;box-shadow:inset 0 0 0 1px #ffb627}
+.wmbz-btns button:disabled{opacity:.6}
+.wmbz-link{float:right;min-height:32px;padding:0 10px;font:bold 13px/1.2 Arial,sans-serif;color:#74c0fc;background:none;border:0;cursor:pointer}
+#wmbz{font:14px/1.4 Arial,sans-serif;color:#ede7d3}
+#wmbz [hidden]{display:none!important}
+#wmbz .wmbz-msg{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:99999;box-sizing:border-box;width:min(480px,calc(100vw - 24px));display:flex;align-items:center;gap:8px;padding:12px 6px 12px 16px;font-size:18px;background:#17160f;border:1px solid #57523f;border-left:5px solid #b5e35c;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.6);cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
 #wmbz .wmbz-msg.warn{border-left-color:#ff5f3c}
-#wmbz .wmbz-open{min-height:44px;padding:0 12px;color:#ede7d3;background:#17160f;border:1px solid #2d2b22;border-left:3px solid #ffb627}
-#wmbz dialog{width:min(320px,calc(100vw - 32px));box-sizing:border-box;margin:auto;padding:16px;color:#ede7d3;background:#17160f;border:1px solid #2d2b22;border-radius:6px}
+#wmbz .wmbz-msg span{flex:1}
+#wmbz .wmbz-msg button{flex:none;width:44px;height:44px;font-size:18px;color:inherit;background:none;border:0;cursor:pointer}
+#wmbz dialog{width:min(340px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;margin:auto;padding:16px;color:#ede7d3;background:#17160f;border:1px solid #2d2b22;border-radius:6px}
 #wmbz dialog::backdrop{background:rgba(0,0,0,.6)}
+#wmbz fieldset{margin:0 0 14px;padding:0;border:0}
+#wmbz legend{padding:0;font-weight:bold}
+#wmbz p{margin:0 0 14px;color:#b5ae98}
+#wmbz .wmbz-err{color:#ff8f75}
 #wmbz label{display:block;margin-bottom:14px}
+#wmbz fieldset label{display:flex;align-items:center;gap:10px;min-height:44px;margin:0}
 #wmbz label span{display:flex;gap:8px}
 #wmbz input,#wmbz select{box-sizing:border-box;width:100%;height:44px;margin-top:4px;padding:0 10px;font-size:16px;color:#17160f;background:#fff;border:0;border-radius:4px}
+#wmbz input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:#ffb627}
 #wmbz select{width:72px;flex:none}
 #wmbz form button{width:100%;height:44px}`;
   document.head.appendChild(style);
   document.body.appendChild(ui);
-  showCfg();
 
-  $('.wmbz-open').addEventListener('click', () => {
+  link.addEventListener('click', e => {
+    e.preventDefault();
+    e.stopPropagation();
     for (const k of Object.keys(DEFAULTS)) $(`[name=${k}]`).value = cfg[k];
+    ui.querySelectorAll('[name=from]').forEach(b => { b.checked = cfg.from.includes(b.value); });
+    $('.wmbz-err').hidden = true;
     $('dialog').showModal();
   });
-  $('form').addEventListener('submit', () => {
-    cfg = cleanCfg(Object.fromEntries(new FormData($('form'))));
+  $('fieldset').addEventListener('change', () => { $('.wmbz-err').hidden = true; });
+  $('form').addEventListener('submit', e => {
+    const f = new FormData($('form'));
+    if (!f.has('from')) { e.preventDefault(); $('.wmbz-err').hidden = false; return; }
+    cfg = cleanCfg({ ...Object.fromEntries(f), from: f.getAll('from') });
     try { localStorage.setItem(STORE, JSON.stringify(cfg)); } catch (e) { say("Couldn't save. These settings last until you leave the page.", true); }
-    showCfg();
   });
 
   new MutationObserver(addButtons).observe(document.body, { childList: true, subtree: true });
