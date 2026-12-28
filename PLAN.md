@@ -42,13 +42,16 @@ Worker LIVE at https://wingman.mygiglife.workers.dev (D1 5649ef47, R2 wingman-re
 - [x] 2026-12-27 Gear Compare v2.4.0: "Cheaper and as good as yours" (weav3r ranked-weapons takes weaponType/minDamage/minAccuracy, sorted by price; plus Torn market and bazaars for the worn item). Plain weapons and armor only cover the worn and the tapped item.
 - [x] 2026-12-27 Wingman Christmas Town userscript v1.0.0: compared the Christmas Town scripts on Greasy Fork; globe guides that follow you, mini map with chest memory, chest codes (485/504), mini-game helpers, daily tracker, finds value. Tested on a mock page at phone width; needs Jonathan's screenshot of the real page.
 - [x] 2026-12-27 Wingman Christmas Town 1.1.0: big arrow to the closest thing or tapped item, seen ground on the mini map, nearby list closest first. Still needs a real-page screenshot.
-- [ ] Replace Jonathan's 13 third-party PDA scripts with our own (scan 2026-12-28; write from scratch, copy no code: Merit Hunter+ is CC BY-NC-ND, FF Scouter, Bounty Hunter and Custom Gym Ratios are GPL/GNU). Each done when: tests pass, mock page checked at phone width, Jonathan confirms on the real page, then he removes the old one. Waiting for his answer: rebuild only these 13, or add others too?
-  - [ ] 1. Wingman Crimes: Pickpocket J.A.R.V.I.S. (477842) + torn-crime-crack-helper (482828)
+- [ ] Replace Jonathan's 13 third-party PDA scripts with our own (scan 2026-12-28; write from scratch, copy no code: Merit Hunter+ is CC BY-NC-ND, FF Scouter, Bounty Hunter and Custom Gym Ratios are GPL/GNU). Each done when: tests pass, mock page checked at phone width, Jonathan confirms on the real page, then he removes the old one. Jonathan said yes to all 13 plus the popular ones (items 7-9).
+  - [x] 1. Wingman Crimes 1.0.0 (2026-12-28): Pickpocket J.A.R.V.I.S. (477842) + torn-crime-crack-helper (482828) + profit per nerve. Mock page only; needs Jonathan's screenshots of Pickpocketing and Cracking.
   - [ ] 2. Wingman Targets: FF Scouter V2 (535292) + Bounty Hunter (574289); FF numbers still come from ffscouter.com
   - [ ] 3. Wingman Health & Gym: Addiction Watch (566464) + Custom Gym Ratios (544362)
   - [ ] 4. Wingman Company: Company Activity (430257) + auto-stock-fill (not on Greasy Fork; need its code or what it does)
   - [ ] 5. Small ones: item locker (513784) into Wingman Bazaar; NPC times (486869, api.lzpt.io/loot); race presets (393632); OC role minimums (549404, reads the FORGE Google Sheet)
   - [ ] 6. Wingman Merits: Merit Hunter+ (584036)
+  - [ ] 7. Jail bust odds and arson helper (arson goes into Wingman Crimes)
+  - [ ] 8. War page hospital timers (into Wingman Targets)
+  - [ ] 9. Stock advisor
 
 ## Decisions
 - 2026-10-24: No workers attached, no gcloud/firebase CLI on server; building code myself. GCP work goes through the clauderc service account (cannot grant roles or link billing).

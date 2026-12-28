@@ -1,0 +1,370 @@
+// ==UserScript==
+// @name         Wingman Crimes
+// @namespace    ocrp.torn
+// @version      1.0.0
+// @description  Torn PDA helper for the crimes page: shows which pickpocket targets fit your skill, suggests the next letter when cracking, and shows the profit per nerve.
+// @match        https://www.torn.com/page.php?sid=crimes*
+// @match        https://www.torn.com/loader.php?sid=crimes*
+// @grant        none
+// @run-at       document-start
+// @license      MIT
+// ==/UserScript==
+
+/*
+ * Reads the crimes page you are viewing and what Torn already sends to it. Marks are drawn with CSS only.
+ * It never clicks, types or commits a crime for you, sends no requests to torn.com and doesn't use your API key.
+ *
+ * Downloads two public files: common passwords (Pwdb-Public by Ata Hakçıl, MIT) and Emforus' profit per nerve sheet.
+ * Pickpocket skill levels, builds and activities to avoid come from Emforus' crime guide on the Torn forums.
+ */
+
+(function () {
+  'use strict';
+
+  /* ---- rules (tested in wingman-crimes.test.mjs) ---- */
+
+  // Skill where each group of targets becomes a fair try.
+  const GROUPS = [
+    [1, ['drunk man', 'drunk woman', 'elderly man', 'elderly woman', 'homeless person', 'junkie']],
+    [10, ['laborer', 'postal worker', 'student', 'young man', 'young woman']],
+    [35, ['classy lady', 'rich kid', 'sex worker']],
+    [65, ['businessman', 'businesswoman', 'gang member', 'jogger', 'thug']],
+    [90, ['cyclist']],
+    [100, ['mobster', 'police officer']],
+  ];
+  const AVOID = {
+    businessman: ['skinny', 'walking'],
+    'drunk man': ['muscular', 'distracted'],
+    'drunk woman': ['distracted'],
+    'gang member': ['muscular'],
+    'homeless person': ['loitering'],
+    junkie: ['loitering'],
+    laborer: ['distracted'],
+    'police officer': ['walking'],
+    'sex worker': ['muscular', 'distracted'],
+    student: ['athletic'],
+    thug: ['muscular', 'loitering', 'walking'],
+  };
+
+  // On a phone the title also holds the time left: "Police officer 5m 10s".
+  function readTarget(title) {
+    const t = title.trim().toLowerCase();
+    return GROUPS.flatMap(g => g[1]).find(n => t.startsWith(n)) || null;
+  }
+
+  // details is the build and activity text, e.g. `Skinny 5'10" 150 lbs Walking 12s`.
+  function rateTarget(name, skill, details) {
+    const at = GROUPS.findIndex(g => g[1].includes(name));
+    const top = GROUPS.filter(g => skill >= g[0]).length - 1;
+    if (at < 0 || !(skill >= 1)) return null;
+    if (at > top) return { level: 'hard', text: 'Too hard' };
+    const bad = (AVOID[name] || []).find(w => new RegExp(`\\b${w}`, 'i').test(details));
+    if (bad) return { level: 'hard', text: `Avoid: ${bad}` };
+    return at === top ? { level: 'best', text: 'Best' } : { level: 'easy', text: at === top - 1 ? 'Easy' : 'Very easy' };
+  }
+
+  // Torn draws a zero as "ø" on this page. Anything that isn't a password character counts as unknown.
+  function letterOf(raw) {
+    const c = String(raw == null ? '' : raw).trim().toLowerCase().replace('ø', '0');
+    return /^[a-z0-9_.]$/.test(c) ? c : null;
+  }
+
+  function wordsByLength(text) {
+    const by = new Map();
+    for (const w of new Set(text.toLowerCase().split(/\r?\n/))) {
+      if (!/^[a-z0-9_.]{4,16}$/.test(w)) continue;
+      if (!by.has(w.length)) by.set(w.length, []);
+      by.get(w.length).push(w);
+    }
+    return by;
+  }
+
+  // known: a letter or null for each slot. wrong: "slot:letter" guesses that failed.
+  // If no word fits every known letter, the words that fit the most of them are used.
+  function suggest(by, known, wrong) {
+    const bad = known.map((_, i) => new Set([...wrong].filter(x => x.startsWith(`${i}:`)).map(x => x.slice(-1))));
+    const have = known.filter(Boolean).length;
+    if (have === known.length) return null;
+    let best = 0;
+    let fits = [];
+    for (const w of by.get(known.length) || []) {
+      let score = 0;
+      for (let i = 0; i < w.length && score >= 0; i++) {
+        if (known[i] ? known[i] === w[i] : bad[i].has(w[i])) score = known[i] ? score + 1 : -1;
+      }
+      if (score < best) continue;
+      if (score > best) { best = score; fits = []; }
+      fits.push(w);
+    }
+    if (!fits.length) return null;
+    const slots = known.map((k, i) => {
+      if (k) return null;
+      const n = {};
+      for (const w of fits) n[w[i]] = (n[w[i]] || 0) + 1;
+      const letter = Object.keys(n).reduce((a, b) => (n[b] > n[a] ? b : a));
+      return { slot: i, letter, chance: n[letter] / fits.length };
+    });
+    const next = slots.filter(Boolean).reduce((a, b) => (b.chance > a.chance ? b : a));
+    return { slots, next, exact: best === have, count: fits.length, words: fits.slice(0, 5) };
+  }
+
+  // Finds each row's target. The page draws only the rows near the screen, in the same order as Torn's list.
+  function matchRows(rows, targets) {
+    let t = 0;
+    return rows.map(known => {
+      for (let i = t; i < targets.length; i++) {
+        const k = targets[i].known;
+        if (k.length === known.length && known.every((c, n) => c === k[n])) { t = i + 1; return targets[i].id; }
+      }
+      return null;
+    });
+  }
+
+  const readCsv = text => text.trim().split(/\r?\n/).map(l => [...l.matchAll(/"((?:[^"]|"")*)"/g)].map(m => m[1].replace(/""/g, '"').trim()));
+  const slug = s => s.toLowerCase().replace(/[^a-z]/g, '');
+  const dollars = s => (/^-?\$[\d,]+$/.test(s || '') ? Number(s.replace(/[$,]/g, '')) : null);
+
+  // { "crime|name": { value, how } }. Disposal has a row per method ("Dead Body : Burn"), so the best paid one is kept.
+  function readProfits(csv) {
+    const out = {};
+    for (const [crime, target, perNerve] of readCsv(csv).slice(1)) {
+      const value = dollars(perNerve);
+      if (!crime || !target || value === null) continue;
+      const [name, how = ''] = target.replace(' (Focused)', '').split(' : ');
+      const key = `${slug(crime)}|${name.toLowerCase()}`;
+      if (!out[key] || value > out[key].value) out[key] = { value, how };
+    }
+    return out;
+  }
+
+  // Brute force strength changes the pay: column 6 is strength 6, column 7 is strength 7.
+  function readCracking(csv) {
+    const out = {};
+    for (const r of readCsv(csv).slice(1)) if (dollars(r[6]) !== null) out[`${r[0]}|${r[1]}`.toLowerCase()] = [dollars(r[6]), dollars(r[7])];
+    return out;
+  }
+
+  const money = n => `${n < 0 ? '-' : ''}$${Math.abs(n) >= 1000 ? `${(Math.abs(n) / 1000).toFixed(1)}k` : Math.abs(n)}`;
+
+  if (typeof document === 'undefined') {
+    module.exports = { readTarget, rateTarget, letterOf, wordsByLength, suggest, matchRows, readProfits, readCracking, money };
+    return;
+  }
+
+  /* ---- Torn's own answers: which guesses were wrong ---- */
+
+  const WRONG = 'wmcr:wrong';
+  let targets = [];
+  let wrong = {};
+  try { wrong = JSON.parse(localStorage.getItem(WRONG)) || {}; } catch { /* start fresh */ }
+
+  function readAnswer(url, body, d) {
+    const list = d && d.DB && d.DB.crimesByType && d.DB.crimesByType.targets;
+    if (!Array.isArray(list) || !list.some(t => Array.isArray(t.password))) return;
+    targets = list.filter(t => Array.isArray(t.password)).map(t => ({ id: String(t.ID), known: t.password.map(p => letterOf(p && p.char)) }));
+
+    const q = new URL(url, location.origin).searchParams;
+    if (body instanceof FormData || body instanceof URLSearchParams) for (const [k, v] of body) q.set(k, v);
+    const guess = letterOf(q.get('value2'));
+    const target = targets.find(t => t.id === q.get('value1'));
+    if (q.get('step') === 'prepare' && guess && target && q.get('value3') && target.known[q.get('value3')] !== guess) {
+      wrong[target.id] = [...new Set([...(wrong[target.id] || []), `${Number(q.get('value3'))}:${guess}`])];
+    }
+    wrong = Object.fromEntries(targets.filter(t => wrong[t.id]).map(t => [t.id, wrong[t.id]]));
+    localStorage.setItem(WRONG, JSON.stringify(wrong));
+    later();
+  }
+
+  // Look at a copy of each answer. The page gets its own untouched, and an error here never reaches it.
+  const pageFetch = window.fetch;
+  window.fetch = function (input, init) {
+    const answer = pageFetch.apply(window, arguments);
+    const url = String((input && input.url) || input);
+    if (url.includes('sid=crimesData')) {
+      answer.then(r => r.clone().json()).then(d => readAnswer(url, init && init.body, d)).catch(err => console.warn('Wingman Crimes:', err));
+    }
+    return answer;
+  };
+
+  /* ---- downloads ---- */
+
+  const WORDS = 'https://raw.githubusercontent.com/ignis-sec/Pwdb-Public/master/wordlists/ignis-';
+  const SHEET = 'https://docs.google.com/spreadsheets/d/13wUFhhssuPdAONI_OmRJi6l_Bs7KRZXDgVFCn7uJJNQ/gviz/tq?tqx=out:csv&gid=';
+  const DAY = 86400e3;
+
+  // Kept on the phone for `days`. An old copy is better than none when the download fails.
+  async function download(url, days, looksRight) {
+    const box = await caches.open('wingman-crimes').catch(() => null);
+    const old = box && await box.match(url);
+    if (old && Date.now() - Number(old.headers.get('x-saved')) < days * DAY) return old.text();
+    try {
+      if (typeof window.PDA_httpGet !== 'function') throw new Error('This script needs Torn PDA');
+      const text = (await Promise.race([
+        window.PDA_httpGet(url),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('No answer in 60 seconds')), 60000)),
+      ])).responseText;
+      if (!looksRight(text)) throw new Error('Unexpected answer');
+      if (box) await box.put(url, new Response(text, { headers: { 'x-saved': String(Date.now()) } })).catch(() => {});
+      return text;
+    } catch (err) {
+      if (old) return old.text();
+      throw err;
+    }
+  }
+
+  let words = null;
+  let wordState = '';
+  async function loadWords() {
+    if (wordState) return;
+    wordState = 'Loading the word list…';
+    // The short list is ready quickly. The long one (9 MB) replaces it and is then kept for a month.
+    for (const size of ['100K', '1M']) {
+      try {
+        words = wordsByLength(await download(`${WORDS}${size}.txt`, 30, t => t.startsWith('123456')));
+        advice.clear();
+        wordState = size === '1M' ? 'ok' : 'Loading the long word list…';
+      } catch (err) {
+        console.warn('Wingman Crimes:', err);
+        wordState = words ? 'Using the short word list: the long one did not load.' : `Word list did not load (${err.message}). Reload the page to try again.`;
+      }
+      later();
+    }
+  }
+
+  let profits = {};
+  let cracking = {};
+  let profitState = '';
+  async function loadProfits() {
+    try {
+      const [a, b] = await Promise.all(['560321570', '1626436424'].map(gid => download(SHEET + gid, 1, t => t.startsWith('"'))));
+      profits = readProfits(a);
+      cracking = readCracking(b);
+    } catch (err) { profitState = `Profit figures did not load (${err.message}).`; }
+    later();
+  }
+
+  /* ---- page ---- */
+
+  const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const cls = name => `[class*="${name}___"]`;
+  const text = e => (e ? e.textContent.trim() : '');
+
+  // Marks are attributes drawn by CSS, so the page's own elements and text stay as they are.
+  function mark(e, name, value) {
+    if (!e) return;
+    if (value == null) e.removeAttribute(name);
+    else if (e.getAttribute(name) !== value) e.setAttribute(name, value);
+  }
+
+  const advice = new Map();
+  function adviceFor(known, bad) {
+    const key = `${known.map(k => k || '*').join('')}|${bad}`;
+    if (!advice.has(key)) {
+      if (advice.size > 200) advice.clear();
+      advice.set(key, suggest(words, known, bad));
+    }
+    return advice.get(key);
+  }
+
+  function showCracking(list) {
+    loadWords();
+    const rows = [...list.querySelectorAll('.crime-option')].map(row => {
+      const slots = [...row.querySelectorAll('[class*="charSlot___"]')];
+      return { row, slots, known: slots.map(s => letterOf(text(s))) };
+    }).filter(r => r.slots.length);
+    const ids = matchRows(rows.map(r => r.known), targets);
+    const strength = parseFloat(text(document.querySelector(`${cls('strength')} ${cls('value')}`)));
+    const lines = [];
+    rows.forEach(({ row, slots, known }, n) => {
+      const type = row.querySelector(cls('type'));
+      const service = row.querySelector(cls('service'));
+      const pay = cracking[`${text(type)}|${text(service)}`.toLowerCase()];
+      const who = `${text(service) || `Row ${n + 1}`}${pay ? ` · ${money(pay[strength >= 7 ? 1 : 0])}` : ''}`;
+      const tip = words && adviceFor(known, wrong[ids[n]] || []);
+      slots.forEach((s, i) => {
+        const g = tip && tip.slots[i];
+        if (g && getComputedStyle(s).position === 'static') s.style.position = 'relative';
+        mark(s, 'data-wmcr-letter', g ? g.letter.toUpperCase() : null);
+        mark(s, 'data-wmcr-next', g && g.slot === tip.next.slot ? '' : null);
+      });
+      if (!tip) { if (words && known.includes(null)) lines.push([who, 'No word of this length in the list.']); return; }
+      const sure = Math.round(tip.next.chance * 100);
+      lines.push([who, `Try ${tip.next.letter.toUpperCase()} in slot ${tip.next.slot + 1} (${sure}% of ${tip.count.toLocaleString('en-US')} ${tip.exact ? 'matching' : 'similar'} words). ${tip.count <= 5 ? tip.words.join(', ').toUpperCase() : ''}`]);
+    });
+    return { note: wordState === 'ok' ? 'The gold slot is the best one to try next.' : wordState, lines };
+  }
+
+  function showPickpocketing(list) {
+    const skill = parseFloat(text(document.querySelector(`#crime-stats-panel [class*="value___"][class*="copyTrigger___"]`)));
+    for (const row of list.querySelectorAll('.crime-option')) {
+      const title = row.querySelector(`${cls('titleAndProps')} > *`);
+      const name = readTarget(text(title));
+      const rate = name && rateTarget(name, skill, `${text(row.querySelector(`${cls('titleAndProps')} > :nth-child(2)`))} ${text(row.querySelector(cls('activity')))}`);
+      const pay = name && profits[`pickpocketing|${name}`];
+      mark(row, 'data-wmcr-level', rate ? rate.level : null);
+      mark(title, 'data-wmcr-note', [rate && rate.text, pay && money(pay.value)].filter(Boolean).join(' · ') || null);
+    }
+    return { note: skill >= 1 ? `Matched to your skill, ${Math.floor(skill)}. "Best" is the hardest group you can fairly try.` : 'Your skill was not found on this page, so targets are not rated.', lines: [] };
+  }
+
+  // Other crimes: any text in a row that is a name in the sheet gets its figure.
+  function showProfits(list, crime) {
+    let found = 0;
+    for (const old of list.querySelectorAll('[data-wmcr-note]')) if (!profits[`${crime}|${ownText(old)}`]) mark(old, 'data-wmcr-note', null);
+    for (const e of list.querySelectorAll('.crime-option *')) {
+      const pay = e.childNodes.length && profits[`${crime}|${ownText(e)}`];
+      if (!pay) continue;
+      found++;
+      mark(e, 'data-wmcr-note', `${pay.how} ${money(pay.value)}`.trim());
+    }
+    return found ? { note: '', lines: [] } : null;
+  }
+  const ownText = e => [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('').trim().toLowerCase();
+
+  const panel = el('section', { id: 'wmcr' });
+  panel.setAttribute('aria-label', 'Wingman Crimes');
+  let drawn = '';
+
+  function draw() {
+    const page = document.querySelector('[class*="currentCrime___"]');
+    const list = page && page.querySelector('[class*="virtualList___"]');
+    if (!list) { panel.remove(); return; }
+    const crime = slug(location.hash);
+    const got = crime === 'cracking' ? showCracking(list) : crime === 'pickpocketing' ? showPickpocketing(list) : showProfits(list, crime);
+    if (!got) { panel.remove(); return; }
+    if (panel.nextSibling !== page) page.before(panel);
+    const money = profitState || '$ is the average profit per nerve, from Emforus\' sheet.';
+    const now = JSON.stringify([got, money]);
+    if (now === drawn) return;
+    drawn = now;
+    panel.replaceChildren(el('b', { textContent: 'Wingman Crimes' }), ...[got.note, money].filter(Boolean).map(t => el('p', { textContent: t })),
+      ...(got.lines.length ? [el('ul', {}, ...got.lines.map(([who, what]) => el('li', {}, el('b', { textContent: who }), ` ${what}`)))] : []));
+  }
+
+  let timer = 0;
+  function later() {
+    if (timer || !document.body) return;
+    timer = setTimeout(() => { timer = 0; try { draw(); } catch (err) { console.warn('Wingman Crimes:', err); } }, 150);
+  }
+
+  function start() {
+    document.head.append(el('style', { textContent: `
+#wmcr{margin:8px 0;padding:10px 12px;font:14px/1.4 Arial,sans-serif;color:#ede7d3;background:#17160f;border-left:4px solid #ffb627;border-radius:4px}
+#wmcr>b{color:#ffb627}
+#wmcr p{margin:4px 0 0;color:#b5ae98}
+#wmcr ul{margin:8px 0 0;padding:0;list-style:none;max-height:180px;overflow:auto}
+#wmcr li{padding:6px 0;border-top:1px solid #2d2b22}
+[data-wmcr-note]::after{content:" " attr(data-wmcr-note);margin-left:4px;padding:1px 4px;font:bold 11px/1.3 Arial,sans-serif;color:#ffb627;background:#17160f;border-radius:3px;white-space:nowrap}
+[data-wmcr-level=best]{box-shadow:inset 5px 0 #40ab24}
+[data-wmcr-level=easy]{box-shadow:inset 5px 0 #a4d497}
+[data-wmcr-level=hard]{box-shadow:inset 5px 0 #e0563f;opacity:.55}
+[data-wmcr-letter]::after{content:attr(data-wmcr-letter);position:absolute;right:1px;bottom:0;padding:0 2px;font:bold 11px/1.2 Arial,sans-serif;color:#ede7d3;background:#17160f;border-radius:2px;pointer-events:none}
+[data-wmcr-next]{outline:2px solid #ffb627;outline-offset:-2px}
+[data-wmcr-next]::after{color:#17160f;background:#ffb627}` }));
+    new MutationObserver(later).observe(document.body, { childList: true, subtree: true, characterData: true });
+    loadProfits();
+    later();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();

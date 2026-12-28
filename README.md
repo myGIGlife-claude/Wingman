@@ -209,6 +209,8 @@ In Torn PDA, add `userscript/wingman.user.js` as a user script. It pre-fills the
 
 `userscript/wingman-christmas.user.js` (Wingman Christmas Town) adds a panel above the Christmas Town map. On a snow globe map it shows the steps to the globe, with directions, and moves on as you walk. A big arrow points at the closest thing you can use, or the next globe step; tap anything in the nearby list to point it there instead. The arrow is a straight line and doesn't know about walls. A mini map shows the ground you have seen, chests you passed and the way to go. It works out combination chest codes from your guesses (485 of the 504 codes open within the four tries), helps with the mini-games, and counts your steps, wins and finds with their market value. It reads what Torn already sends to the page. It never moves, clicks, types or guesses for you. Turn off other Christmas Town helpers so they don't draw over each other.
 
+`userscript/wingman-crimes.user.js` (Wingman Crimes) helps on the crimes page. Pickpocketing: each target is marked Best, Easy, Too hard or Avoid for your skill. Cracking: every empty slot shows the most likely letter from a public list of common passwords, the best slot to try is gold, and wrong guesses are remembered. Most crimes also show the average profit per nerve from Emforus' public sheet. The first visit to Cracking downloads about 10 MB, which is then kept for a month. It never clicks or types for you.
+
 ## Using it
 
 | You see | It means | What you do |
