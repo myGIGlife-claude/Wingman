@@ -211,6 +211,8 @@ In Torn PDA, add `userscript/wingman.user.js` as a user script. It pre-fills the
 
 `userscript/wingman-crimes.user.js` (Wingman Crimes) helps on the crimes page. Pickpocketing: each target is marked Best, Easy, Too hard or Avoid for your skill. Cracking: every empty slot shows the most likely letter from a public list of common passwords, the best slot to try is gold, and wrong guesses are remembered. Most crimes also show the average profit per nerve from Emforus' public sheet. The first visit to Cracking downloads about 10 MB, which is then kept for a month. It never clicks or types for you.
 
+`userscript/wingman-targets.user.js` (Wingman Targets) helps you pick fights. Player names show a fair fight number or a stat estimate from ffscouter.com, once you choose a key for that site in its Settings. The bounties page gets a list of bounties you can claim now or soon, and a watch list that tells you on any Torn page when a target leaves hospital. The war page gets hospital countdowns, travel destinations, sorting and filters. The Attack buttons are plain links; it never attacks for you.
+
 ## Using it
 
 | You see | It means | What you do |
