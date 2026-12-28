@@ -215,6 +215,8 @@ In Torn PDA, add `userscript/wingman.user.js` as a user script. It pre-fills the
 
 `userscript/wingman-health.user.js` (Wingman Health & Gym) adds a panel to your items, hospital and rehab pages: stat loss from addiction, about how many rehabs (and dollars) or days of waiting bring it down, about how much more Xanax is safe for your education course, the three cooldowns, Xanax taken this week, and in hospital the med items that get you out with the least cooldown. The education page shows a warning when addiction is high. On the gym page you pick the specialist gyms you want, and every stat says how much you can still train before you lose one, or how much you need to open it. Torn hides addiction points, so rehab, waiting and Xanax figures are players' estimates. It never trains or uses an item for you.
 
+`userscript/wingman-company.user.js` (Wingman Company) adds a Fill button to your company's stock page. One tap types the order amounts so the free storage is used up and everything you sell runs out on the same day, going by yesterday's sales and what is in stock. You check the amounts and order yourself. On the employees page, every row says how long ago that person was active (yellow after a day, red after two), with the ones away listed at the top.
+
 ## Using it
 
 | You see | It means | What you do |
