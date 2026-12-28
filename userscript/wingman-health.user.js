@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Health & Gym
 // @namespace    ocrp.torn
-// @version      1.0.0
+// @version      1.1.0
 // @description  Torn PDA: addiction, rehab cost, cooldowns and a hospital med plan on your items page, an education warning, and how much you can train each stat before you lose a specialist gym. Never uses items or trains for you.
 // @match        https://www.torn.com/item.php*
 // @match        https://www.torn.com/gym.php*
@@ -348,7 +348,10 @@
         if (ok) { set({ [name]: n }); drawHealth(); }
       } }));
       const blood = el('input', { type: 'checkbox', checked: cfg.blood, onchange: () => { set({ blood: blood.checked }); drawHealth(); } });
-      box.append(el('header', {}, el('b', { textContent: 'Wingman health' }), button('Refresh', refresh)), note, list,
+      const fold = button('Wingman health', () => { set({ closed: !cfg.closed }); showFold(); }, { className: 'wmhg-fold' });
+      const showFold = () => { fold.setAttribute('aria-expanded', String(!cfg.closed)); box.classList.toggle('wmhg-closed', !!cfg.closed); };
+      showFold();
+      box.append(el('header', {}, fold, button('Refresh', refresh)), note, list,
         el('details', {}, el('summary', { textContent: 'Settings' }),
           el('label', { className: 'wmhg-check' }, blood, el('span', { textContent: 'I can use blood bags' })),
           el('div', { className: 'wmhg-form' }, number('Education at risk from, %', 'risk'), number('Rehab down to, %', 'target')),
@@ -388,6 +391,11 @@
 .wmhg header{display:flex;align-items:center;gap:8px}
 .wmhg header b{flex:1;font-size:16px;color:#ffb627}
 .wmhg button{min-height:40px;padding:0 14px;font:bold 14px Arial,sans-serif;color:#17160f;background:#ffb627;border:0;border-radius:4px;cursor:pointer}
+.wmhg .wmhg-fold{flex:1;padding:0;font-size:16px;text-align:left;color:#ffb627;background:none}
+.wmhg-fold::before{content:'\\25BE';display:inline-block;width:20px}
+.wmhg-fold[aria-expanded=false]::before{content:'\\25B8'}
+.wmhg-closed{padding-top:2px;padding-bottom:2px}
+.wmhg-closed>ul,.wmhg-closed>details,.wmhg-closed .wmhg-fold+button{display:none}
 .wmhg :focus-visible{outline:2px solid #fff;outline-offset:2px}
 .wmhg input:not([type=checkbox]),.wmhg select{width:100%;min-height:40px;padding:0 8px;font:16px Arial,sans-serif;color:#ede7d3;background:#2d2b22;border:1px solid #6d6750;border-radius:4px}
 .wmhg [aria-invalid=true]{border-color:#ff7a62!important}
