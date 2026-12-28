@@ -1,4 +1,4 @@
-Last updated: 2026-12-28 05:29
+Last updated: 2026-12-28 06:00
 
 ## Goal
 Wingman (Torn OC run helper): GCP backend (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
@@ -45,7 +45,7 @@ Worker LIVE at https://wingman.mygiglife.workers.dev (D1 5649ef47, R2 wingman-re
 - [ ] Replace Jonathan's 13 third-party PDA scripts with our own (scan 2026-12-28; write from scratch, copy no code: Merit Hunter+ is CC BY-NC-ND, FF Scouter, Bounty Hunter and Custom Gym Ratios are GPL/GNU). Each done when: tests pass, mock page checked at phone width, Jonathan confirms on the real page, then he removes the old one. Jonathan said yes to all 13 plus the popular ones (items 7-9).
   - [x] 1. Wingman Crimes 1.0.0 (2026-12-28): Pickpocket J.A.R.V.I.S. (477842) + torn-crime-crack-helper (482828) + profit per nerve. Mock page only; needs Jonathan's screenshots of Pickpocketing and Cracking.
   - [x] 2. Wingman Targets 1.0.0 (2026-12-28): FF Scouter V2 (535292) + Bounty Hunter (574289); FF numbers still come from ffscouter.com. Left out: overdose insurance (its script presses Torn's buttons), flight tracking, FF Scouter's own paid bounties, blacklist, sounds. Mock page only; needs Jonathan's screenshots of a profile, the bounties page and a war page.
-  - [ ] 3. Wingman Health & Gym: Addiction Watch (566464) + Custom Gym Ratios (544362)
+  - [x] 3. Wingman Health & Gym 1.0.0 (2026-12-28): Addiction Watch (566464) + Custom Gym Ratios (544362). Left out: trend chart, company addiction forecast (Jonathan isn't in a company now; the current penalty shows if he joins one), date of last overdose, Hot Turkey/Milk Sober book advice, pop-up alerts. Mock page only; needs Jonathan's screenshots of the items page and the gym.
   - [ ] 4. Wingman Company: Company Activity (430257) + auto-stock-fill (not on Greasy Fork; need its code or what it does)
   - [ ] 5. Small ones: item locker (513784) into Wingman Bazaar; NPC times (486869, api.lzpt.io/loot); race presets (393632); OC role minimums (549404, reads the FORGE Google Sheet)
   - [ ] 6. Wingman Merits: Merit Hunter+ (584036)

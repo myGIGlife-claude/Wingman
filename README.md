@@ -213,6 +213,8 @@ In Torn PDA, add `userscript/wingman.user.js` as a user script. It pre-fills the
 
 `userscript/wingman-targets.user.js` (Wingman Targets) helps you pick fights. Player names show a fair fight number or a stat estimate from ffscouter.com, once you choose a key for that site in its Settings. The bounties page gets a list of bounties you can claim now or soon, and a watch list that tells you on any Torn page when a target leaves hospital. The war page gets hospital countdowns, travel destinations, sorting and filters. The Attack buttons are plain links; it never attacks for you.
 
+`userscript/wingman-health.user.js` (Wingman Health & Gym) adds a panel to your items, hospital and rehab pages: stat loss from addiction, about how many rehabs (and dollars) or days of waiting bring it down, about how much more Xanax is safe for your education course, the three cooldowns, Xanax taken this week, and in hospital the med items that get you out with the least cooldown. The education page shows a warning when addiction is high. On the gym page you pick the specialist gyms you want, and every stat says how much you can still train before you lose one, or how much you need to open it. Torn hides addiction points, so rehab, waiting and Xanax figures are players' estimates. It never trains or uses an item for you.
+
 ## Using it
 
 | You see | It means | What you do |
