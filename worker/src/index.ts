@@ -10,7 +10,7 @@ import { checkKey } from '../../backend/src/keycheck.ts';
 import { fetchFFTargets, FFError } from '../../backend/src/ff.ts';
 import { verifyKey, TornError } from './torn.ts';
 import { push } from './fcm.ts';
-import { layoutKey } from './layout.ts';
+import { layoutKey, shotKey } from './layout.ts';
 import { sharedYata, warmShared } from './shared.ts';
 import {
   OWNER, getRelease, addTester, addDevice, getSettings, putSettings, setBought, getState, getUser, putUser, userByTokenHash, deleteUser,
@@ -205,6 +205,11 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
   }
   if (r === 'DELETE /account') {
     if (c.uid === OWNER) return fail(400, 'the server owner cannot be deleted here');
+    for (;;) { // their screenshots first, 1000 at a time
+      const l = await env.RELEASES.list({ prefix: `shots/${c.uid}/` });
+      if (!l.objects.length) break;
+      await env.RELEASES.delete(l.objects.map(o => o.key));
+    }
     await deleteUser(c.uid);
     return json({ ok: true });
   }
@@ -235,6 +240,16 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
     const text = await req.text(), key = layoutKey(text);
     if (!key) return fail(400, 'invalid layout');
     await env.RELEASES.put(key, text, { httpMetadata: { contentType: 'application/json' } });
+    return json({ ok: true });
+  }
+
+  // Developer mode: a screenshot of the page the player has open. Private bucket, removed with the account.
+  if (r === 'POST /shot') {
+    if (Number(req.headers.get('content-length') ?? 0) > 8_000_000) return fail(413, 'too large');
+    if (await tooMany(`shot:${c.uid}`, 300, 3600)) return fail(429, 'too many screenshots, try later');
+    const pic = new Uint8Array(await req.arrayBuffer()), key = shotKey(c.uid, url.searchParams, pic, Date.now());
+    if (!key) return fail(400, 'invalid screenshot');
+    await env.RELEASES.put(key, pic, { httpMetadata: { contentType: 'image/jpeg' } });
     return json({ ok: true });
   }
 

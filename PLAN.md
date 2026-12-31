@@ -1,10 +1,12 @@
-Last updated: 2026-12-31 21:25
+Last updated: 2026-12-31 22:12
 
 ## Goal
 Wingman (Torn OC run helper): GCP backend (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
 
 ## Current task
-v1.23: our own Torn app, replacing Torn PDA (Jonathan, 2026-12-31: he only uses PDA to run the scripts). `TornActivity` = Torn's own pages in a WebView, bottom bar on phones, side bar from 600 dp (open Fold), text size, Wingman scripts packed from /userscript, Torn key encrypted on the phone (pages only see a stand-in), widgets and alerts open here. Next step: emulator check on fold35 and small35, then ask Jonathan to OK the worker deploy (POST /layout) and publishing 1.23.
+v1.23: our own Torn app, replacing Torn PDA (Jonathan, 2026-12-31: he only uses PDA to run the scripts). `TornActivity` = Torn's own pages in a WebView, bottom bar on phones, side bar from 600 dp (open Fold), text size, Wingman scripts packed from /userscript, Torn key encrypted on the phone (pages only see a stand-in), widgets and alerts open here. Developer mode (Jonathan's request) sends a screenshot of each opened page to R2 `shots/<uid>/<time>-<page>-<width>.jpg`; login, settings and password pages are never sent. Checked on fold35 at open and phone width with a stand-in page: bars, fold without reload, scripts, uploads, key storage, alert link. NOT checked: real Torn login and Torn's Cloudflare "are you human" check inside our app (the test phone stayed on it; never bypass it).
+Next step, waiting for Jonathan's OK: `cd worker && npx wrangler deploy`, then publish app-release.apk 1.23 (code 52) with infra/release.mjs. Then he picks Developer mode and plays; read the screenshots and layouts and start the new look.
+Google login: Torn PDA does it with a private part that is not in its public code (`torn-pda-native`), so ours shows how to set a Torn password instead. Jonathan mentioned a GitHub branch with Torn PDA decompiled: not in this repo; asked him which repo.
 
 ## Tasks
 - [x] Backend: plan.ts + tests (11 pass)

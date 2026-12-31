@@ -9,7 +9,7 @@ class Script(val file: String, val name: String, val matches: List<String>, val 
     // The script as Torn's page gets it: only in the main page, only on its own pages, at its own time.
     fun wrapped() = """(function(){if(window.top!==window)return;
 if(!${JSONArray(matches.map(::toRegex))}.some(function(m){return new RegExp(m).test(location.href)}))return;
-function run(){
+function run(){if(window._cf_chl_opt)return; // Cloudflare's "are you human" page: leave it alone
 ${source.replace(PLACEHOLDER, STAND_IN)}
 }
 ${if (atStart) "run();" else "if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run);else run();"}

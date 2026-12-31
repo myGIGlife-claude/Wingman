@@ -38,4 +38,11 @@ class ScriptsTest {
             assertFalse(f.name, s.wrapped().contains("###PDA-APIKEY###"))
         }
     }
+
+    @Test fun screenshotsSkipPagesThatCanShowAPasswordOrKey() {
+        for (u in listOf("https://www.torn.com/login", "https://www.torn.com/preferences.php#tab=api", "https://www.torn.com/authenticate.php", "https://www.torn.com/api.html", "https://evil.example/", "about:blank")) assertNull(u, Shots.name(u))
+        assertEquals("index", Shots.name("https://www.torn.com/"))
+        assertEquals("page-sid-crimes-pickpocketing", Shots.name("https://www.torn.com/page.php?sid=crimes#/pickpocketing"))
+        assertEquals("profiles-XID", Shots.name("https://www.torn.com/profiles.php?XID=2759359"))
+    }
 }

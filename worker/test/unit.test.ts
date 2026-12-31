@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
 import { signJwt } from '../src/jwt.ts';
-import { layoutKey } from '../src/layout.ts';
+import { layoutKey, shotKey } from '../src/layout.ts';
 import { TornError, isKeyProblem, isTransient } from '../src/torn.ts';
 
 test('service-account JWT is RS256-signed with the right claims', async () => {
@@ -32,4 +32,12 @@ test('a page layout is stored by page and width, anything else is refused', () =
   assert.equal(l({ tree: 'x' }), null);
   assert.equal(layoutKey('not json'), null);
   assert.equal(layoutKey('null'), null);
+});
+
+test('a screenshot is stored under its player, anything that is not a JPEG is refused', () => {
+  const pic = new Uint8Array([0xff, 0xd8, 0xff]), q = (s: string) => new URLSearchParams(s);
+  assert.equal(shotKey('p1', q('page=gym&width=830'), pic, 5), 'shots/p1/5-gym-830.jpg');
+  assert.equal(shotKey('p1', q('page=../x&width=830'), pic, 5), null);
+  assert.equal(shotKey('p1', q('page=gym&width=x'), pic, 5), null);
+  assert.equal(shotKey('p1', q('page=gym&width=830'), new Uint8Array([1, 2]), 5), null);
 });

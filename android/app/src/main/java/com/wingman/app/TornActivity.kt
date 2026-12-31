@@ -42,8 +42,10 @@ class TornActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var root: LinearLayout
     private lateinit var page: FrameLayout
+    private lateinit var body: LinearLayout
     private lateinit var bar: ProgressBar
     private lateinit var offline: LinearLayout
+    private lateinit var shots: TextView
     private var nav: View? = null
     private val buttons = mutableMapOf<Place, LinearLayout>()
     private val handlers = mutableListOf<ScriptHandler>()
@@ -67,9 +69,11 @@ class TornActivity : Activity() {
             addView(action("Try again") { web.reload() }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(16) })
         }
         page = FrameLayout(this).apply { addView(web, -1, -1); addView(offline, -1, -1); addView(bar, FrameLayout.LayoutParams(-1, dp(4))) }
+        shots = text("Developer mode: sending screenshots", 12f, INK).apply { setBackgroundColor(AMBER); gravity = Gravity.CENTER; setPadding(0, dp(2), 0, dp(2)); setOnClickListener { menu() } }
+        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(shots, -1, -2); addView(page, LinearLayout.LayoutParams(-1, 0, 1f)) }
         root = LinearLayout(this).apply { setBackgroundColor(INK) }
         setContentView(root)
-        arrange()
+        arrange(); markShots()
         root.setOnApplyWindowInsetsListener { v, i ->
             if (Build.VERSION.SDK_INT >= 30) {
                 val e = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
@@ -114,15 +118,15 @@ class TornActivity : Activity() {
         bar.addView(navButton("Menu", R.drawable.t_menu) { menu() }, size)
         if (side) {
             nav = ScrollView(this).apply { setBackgroundColor(CARD); isVerticalScrollBarEnabled = false; addView(bar) }
-            root.addView(nav, dp(84), -1); root.addView(page, LinearLayout.LayoutParams(0, -1, 1f))
-        } else { nav = bar; root.addView(page, LinearLayout.LayoutParams(-1, 0, 1f)); root.addView(bar, -1, -2) }
-        markPlace(web.url)
+            root.addView(nav, dp(84), -1); root.addView(body, LinearLayout.LayoutParams(0, -1, 1f))
+        } else { nav = bar; root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f)); root.addView(bar, -1, -2) }
+        markPlace(web.url); shoot() // a new shape is worth a new picture
     }
 
     private fun navButton(name: String, icon: Int, tap: () -> Unit) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; isFocusable = true; contentDescription = name; setOnClickListener { tap() }
         addView(ImageView(context).apply { setImageResource(icon) }, dp(24), dp(24))
-        addView(text(name, 12f, DIM).apply { maxLines = 1; setPadding(0, dp(4), 0, 0) })
+        addView(text(name, 12f, DIM).apply { gravity = Gravity.CENTER; maxLines = 1; setPadding(0, dp(4), 0, 0) })
         paint(this, false)
     }
     private fun paint(b: LinearLayout, on: Boolean) {
@@ -163,6 +167,7 @@ class TornActivity : Activity() {
         title("Settings")
         switch("Open widgets and alerts in this app", Opener.here(this)) { Prefs.put(this, "open_in_pda", if (it) "" else "1") }
         switch("Save page layouts to improve the look", Prefs.get(this, "layouts") == "1") { Prefs.put(this, "layouts", if (it) "1" else "0"); addScripts() }
+        switch("Developer mode: send a screenshot of every page", Prefs.get(this, "shots") == "1") { Prefs.put(this, "shots", if (it) "1" else ""); markShots() }
         grid(listOf("Torn key" to { askKey() }, "Wingman settings" to { startActivity(Intent(this, MainActivity::class.java)) }))
         d.show()
     }
@@ -180,8 +185,9 @@ class TornActivity : Activity() {
 
     private fun askLayouts() {
         AlertDialog.Builder(this).setTitle("Help shape the new look?").setCancelable(false)
-            .setMessage("As you play, Wingman can save how each Torn page is laid out: boxes, sizes and colors. Every letter and number is blanked out first, and chat is left out. You can turn this off in the Menu.")
-            .setPositiveButton("Yes, save layouts") { _, _ -> Prefs.put(this, "layouts", "1"); addScripts() }
+            .setMessage("As you play, Wingman can save how each Torn page is laid out: boxes, sizes and colors, with every letter and number blanked out and chat left out.\n\nDeveloper mode also sends a screenshot of every page you open to the Wingman server. Screenshots show everything on the screen, including chat and messages. Login and settings pages are never sent.\n\nYou can change this in the Menu.")
+            .setPositiveButton("Developer mode") { _, _ -> Prefs.put(this, "layouts", "1"); Prefs.put(this, "shots", "1"); addScripts(); markShots() }
+            .setNeutralButton("Layouts only") { _, _ -> Prefs.put(this, "layouts", "1"); addScripts() }
             .setNegativeButton("No") { _, _ -> Prefs.put(this, "layouts", "0") }.show()
     }
 
@@ -213,10 +219,45 @@ class TornActivity : Activity() {
         try {
             val h = URL(url).openConnection() as HttpURLConnection
             h.connectTimeout = 15000; h.readTimeout = 60000
+            h.setRequestProperty("User-Agent", "Wingman/${BuildConfig.VERSION_NAME} (Android)") // api.torn.com answers 403 to Android's default one
             h.instanceFollowRedirects = url == asked // never carry the key to another address
             val s = h.responseCode
             out.put("status", s).put("text", (if (s < 400) h.inputStream else h.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty())
         } catch (e: java.io.IOException) { out.put("error", "Could not reach ${Uri.parse(asked).host}") }
+    }
+
+    // ---- Developer mode: a screenshot of every page the player opens, a few seconds after it settles ----
+    private val shot = Runnable { takeShot() }
+    private val lastShot = mutableMapOf<String, Long>()
+    private fun shoot() { web.removeCallbacks(shot); if (Prefs.get(this, "shots") == "1") web.postDelayed(shot, 4000) }
+    private fun markShots() { shots.visibility = if (Prefs.get(this, "shots") == "1") View.VISIBLE else View.GONE; shoot() }
+
+    private fun takeShot() {
+        val url = web.url ?: return
+        val name = Shots.name(url) ?: return
+        val now = System.currentTimeMillis(); val spot = "$url ${web.width}"
+        if (!hasWindowFocus() || web.width == 0 || now - (lastShot[spot] ?: 0) < 10 * 60_000) return // the same page at the same size: once in 10 minutes
+        web.evaluateJavascript("!!window._cf_chl_opt||!!document.querySelector('input[type=password]')") { skip -> // the "are you human" page, or a password on screen
+            if (skip != "false" || web.url != url || isDestroyed) return@evaluateJavascript
+            val pic = Bitmap.createBitmap(web.width, web.height, Bitmap.Config.ARGB_8888)
+            val at = IntArray(2).also { web.getLocationInWindow(it) }
+            android.view.PixelCopy.request(window, android.graphics.Rect(at[0], at[1], at[0] + web.width, at[1] + web.height), pic, { ok ->
+                if (ok != android.view.PixelCopy.SUCCESS || isDestroyed) return@request
+                lastShot[spot] = now
+                val size = "${resources.configuration.screenWidthDp}"
+                net.execute {
+                    val jpg = java.io.ByteArrayOutputStream().also { pic.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+                    if (Api.upload(this, "/shot?page=$name&width=$size", jpg) != 200) lastShot.remove(spot) // try again on the next visit
+                }
+            }, web.handler)
+        }
+    }
+
+    // Google does not allow its sign-in inside app web views.
+    private fun googleHelp() {
+        AlertDialog.Builder(this).setTitle("Google sign-in doesn't work here")
+            .setMessage("Google blocks its sign-in inside apps like this one. Use your Torn email and password instead. If you have only ever used Google, tap Forgot password on Torn's login page and enter your Google email address to set a password.")
+            .setPositiveButton("OK", null).show()
     }
 
     // ---- The page ----
@@ -224,12 +265,13 @@ class TornActivity : Activity() {
         private var failed = false
         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
             if (!r.isForMainFrame || isTorn(r.url)) return false
+            if (r.url.host == "accounts.google.com") { googleHelp(); return true }
             if (r.url.scheme == "https" || r.url.scheme == "http") try { startActivity(Intent(Intent.ACTION_VIEW, r.url)) } catch (e: android.content.ActivityNotFoundException) { /* no browser */ }
             return true
         }
         override fun onPageStarted(v: WebView, url: String?, i: Bitmap?) { failed = false }
-        override fun onPageFinished(v: WebView, url: String?) { if (!failed) offline.visibility = View.GONE }
-        override fun doUpdateVisitedHistory(v: WebView, url: String?, again: Boolean) = markPlace(url)
+        override fun onPageFinished(v: WebView, url: String?) { if (!failed) offline.visibility = View.GONE; shoot() }
+        override fun doUpdateVisitedHistory(v: WebView, url: String?, again: Boolean) { markPlace(url); shoot() }
         override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) { failed = true; offline.visibility = View.VISIBLE } }
         override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { recreate(); return true }
     }

@@ -32,7 +32,7 @@
   }
 
   async function save() {
-    if (location.pathname.includes('login') || document.querySelector('input[type=password]')) return;
+    if (window._cf_chl_opt || location.pathname.includes('login') || document.querySelector('input[type=password]')) return;
     const page = pageName(), width = innerWidth < 600 ? 'phone' : innerWidth < 1000 ? 'fold' : 'wide', key = `wmapp:layout:${page}:${width}`;
     if (Date.now() - Number(localStorage.getItem(key)) < AGAIN) return;
     const m = await window.WingmanSaveLayout({ page, width, size: [innerWidth, innerHeight], body: document.body.className, tree: read(document.body) });

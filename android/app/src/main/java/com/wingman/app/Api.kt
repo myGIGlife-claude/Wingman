@@ -41,6 +41,15 @@ object Api {
         } catch (e: Exception) { 0 to "" }
     }
 
+    // Sends a picture. Returns the status code, 0 when offline.
+    fun upload(c: Context, path: String, jpg: ByteArray): Int = try {
+        val h = URL(Prefs.url(c).trimEnd('/') + path).openConnection() as HttpURLConnection
+        h.requestMethod = "POST"; h.connectTimeout = 15000; h.readTimeout = 60000; h.doOutput = true
+        h.setRequestProperty("X-Wingman-Key", Prefs.get(c, "secret")); h.setRequestProperty("Content-Type", "image/jpeg")
+        h.outputStream.use { it.write(jpg) }
+        h.responseCode
+    } catch (e: java.io.IOException) { 0 }
+
     // Fetch the model, store it and redraw the widget. fresh also pulls new stock data. Returns false when it failed.
     fun refresh(c: Context, fresh: Boolean = false): Boolean {
         val s = call(c, "GET", if (fresh) "/state?fresh=1" else "/state") ?: return false
