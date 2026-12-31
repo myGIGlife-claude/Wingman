@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchChain } from './torn.ts';
+import { fetchChain, fetchOC, fetchTargets } from './torn.ts';
 
 const reply = (j: unknown) => { globalThis.fetch = (async () => ({ json: async () => j })) as any; };
 
@@ -18,4 +18,23 @@ test('fetchChain reads the timeout as an epoch or as seconds left, and returns n
 test('fetchChain surfaces a Torn error so the caller can back off', async () => {
   reply({ error: { code: 7, error: 'Incorrect ID-entity relation' } });
   await assert.rejects(() => fetchChain('k', 1));
+});
+
+test('fetchTargets reads every page of 50 and stops when Torn gives no next link', async () => {
+  const asked: string[] = [];
+  globalThis.fetch = (async (u: string) => {
+    asked.push(u);
+    const offset = Number(new URL(u).searchParams.get('offset'));
+    return { json: async () => ({ playerlists: Array.from({ length: 50 }, (_, i) => ({ id: offset + i })), _metadata: { links: { next: offset < 50 ? 'more' : null } } }) };
+  }) as any;
+  assert.deepEqual((await fetchTargets('k')).map(x => x.id), Array.from({ length: 100 }, (_, i) => i));
+  assert.equal(asked.length, 2);
+  assert.match(asked[0], /user\/playerlists\?cat=targets&limit=50&offset=0&/);
+});
+
+test('fetchOC treats the error Torn puts inside organizedCrime as no crime', async () => {
+  reply({ organizedCrime: { code: 27, error: 'x' } });
+  assert.equal(await fetchOC('k'), null);
+  reply({ organizedCrime: { id: 5, ready_at: 9 } });
+  assert.deepEqual(await fetchOC('k'), { id: 5, ready_at: 9 });
 });

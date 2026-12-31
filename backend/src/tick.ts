@@ -119,7 +119,7 @@ async function tickInner({ uid, key, ffKey }: Ctx, timed: <T>(name: string, p: P
   // The newer tiles run alongside the targets, FF Scouter and chain calls below; they only touch st.more.
   const morePromise = timed('more', refreshMore(key, st, t, user, typeof user.energy?.current === 'number' ? user.energy.current : null)).catch(() => ({ more: {}, events: [] as Evt[] }));
 
-  // In-game Targets list, refreshed every 2 minutes (1 to 3 API calls).
+  // In-game Targets list, refreshed every 2 minutes (1 to 6 API calls).
   if (!st.targets || t - st.targets.at >= 120) {
     try { st.targets = { at: t, list: compact(await timed('targets', fetchTargets(key))) }; } catch { /* keep the cached list */ }
   }

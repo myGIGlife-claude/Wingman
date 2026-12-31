@@ -21,16 +21,17 @@ export const fetchUser = (key: string) =>
 // Returns the OC object, or null when the player has none.
 export async function fetchOC(key: string) {
   const j = await get(`https://api.torn.com/v2/user/organizedcrime?key=${key}&comment=Wingman`);
-  return j.organizedCrime ?? null;
+  return j.organizedCrime?.code ? null : j.organizedCrime ?? null; // Torn puts error 27 inside organizedCrime instead of failing the call
 }
 
-// The in-game Targets list, up to 300 players (3 pages). Needs only a Limited key.
+// The in-game Targets list, up to 300 players (6 pages of 50, Torn's maximum). Needs only a Limited key.
 export async function fetchTargets(key: string): Promise<any[]> {
   const out: any[] = [];
-  for (let offset = 0; offset < 300; offset += 100) {
-    const j = await get(`https://api.torn.com/v2/user/list?cat=Targets&limit=100&offset=${offset}&key=${key}&comment=Wingman`);
-    out.push(...(j.list ?? []));
-    if ((j.list ?? []).length < 100 || out.length >= (j._metadata?.total ?? 0)) break;
+  for (let offset = 0; offset < 300; offset += 50) {
+    const j = await get(`https://api.torn.com/v2/user/playerlists?cat=targets&limit=50&offset=${offset}&key=${key}&comment=Wingman`);
+    const page = j.playerlists ?? [];
+    out.push(...page);
+    if (page.length < 50 || !j._metadata?.links?.next) break;
   }
   return out;
 }
@@ -95,8 +96,8 @@ export async function fetchChain(key: string, now: number): Promise<{ current: n
   return Number.isFinite(to) ? { current: Number(c.current), max: Number(c.max) || 0, left: to > 1e9 ? to - now : to, start: Number(c.start) || 0 } : null;
 }
 
-// One light call to the Targets list, for the key check (fetchTargets reads up to 3 pages).
-export const probeTargets = (key: string) => get(`https://api.torn.com/v2/user/list?cat=Targets&limit=1&key=${key}&comment=Wingman`);
+// One light call to the Targets list, for the key check (fetchTargets reads up to 6 pages).
+export const probeTargets = (key: string) => get(`https://api.torn.com/v2/user/playerlists?cat=targets&limit=1&key=${key}&comment=Wingman`);
 
 // Access level of a key as Torn reports it, or null when the reply has none.
 export async function fetchKeyLevel(key: string): Promise<number | null> {

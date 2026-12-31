@@ -10,7 +10,7 @@ const torn = (t: Record<string, unknown>) => {
     return { json: async () => (typeof v === 'string' && v.startsWith('err:') ? { error: { code: Number(v.slice(4)), error: 'denied' } } : v) };
   }) as any;
 };
-const base = { 'selections=basic,profile': { player_id: 77, name: 'Pat' }, organizedcrime: { organizedCrime: null }, 'cat=Targets': { list: [] }, battlestats: {}, 'medals,honors': { medals_awarded: [1], honors_awarded: [1] }, 'selections=chain': { chain: { current: 0 } } };
+const base = { 'selections=basic,profile': { player_id: 77, name: 'Pat' }, organizedcrime: { organizedCrime: null }, 'cat=targets': { playerlists: [] }, battlestats: {}, 'medals,honors': { medals_awarded: [1], honors_awarded: [1] }, 'selections=chain': { chain: { current: 0 } } };
 
 test('a Limited key with everything allowed passes cleanly', async () => {
   torn({ ...base, 'selections=info': { access_level: 3 } });

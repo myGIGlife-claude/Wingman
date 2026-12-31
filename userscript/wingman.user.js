@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman
 // @namespace    ocrp.torn
-// @version      1.1.3
+// @version      1.1.4
 // @description  Torn PDA helper: OC countdown, "does a trip fit before my OC?" check, foreign stock watch with restock alarm, and a home checklist (Xanax, gym, crimes). Reads the API only. Every game action stays your tap.
 // @match        https://www.torn.com/*
 // @grant        GM_xmlhttpRequest
@@ -279,7 +279,7 @@
       if (oc && oc.error) { S.oc = undefined; S.ocErr = oc.error.error || 'OC lookup failed'; }
       else {
         const v = oc ? (oc.organizedCrime !== undefined ? oc.organizedCrime : oc.organizedcrime) : null;
-        S.oc = v === undefined ? null : v;
+        S.oc = v === undefined || (v && v.code) ? null : v; // Torn puts error 27 inside organizedCrime instead of failing the call
         S.ocErr = null;
       }
       S.err = null;
