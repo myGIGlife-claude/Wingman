@@ -99,7 +99,7 @@ class TornActivity : Activity() {
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); wanted(i)?.let { web.loadUrl(it) } }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); web.saveState(o) }
     override fun onPause() { super.onPause(); CookieManager.getInstance().flush() }
-    override fun onDestroy() { popup?.dismiss(); net.shutdownNow(); page.removeView(web); web.destroy(); super.onDestroy() }
+    override fun onDestroy() { closePopup?.invoke(); net.shutdownNow(); page.removeView(web); web.destroy(); super.onDestroy() }
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); arrange() } // folding keeps the page as it is
 
     private fun back() { if (web.canGoBack()) web.goBack() else moveTaskToBack(true) }
@@ -280,29 +280,33 @@ class TornActivity : Activity() {
     private fun outside(u: Uri) { if (u.scheme == "https" || u.scheme == "http") try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (e: android.content.ActivityNotFoundException) { /* no browser */ } }
 
     // A new window the page asked for. Google sign-in stays in a window over the page, because it reports back to the page that opened it. Other links open as usual.
-    private var popup: android.app.Dialog? = null
+    private var closePopup: (() -> Unit)? = null
     @SuppressLint("SetJavaScriptEnabled")
     private fun openWindow(): WebView {
-        popup?.dismiss()
+        closePopup?.invoke()
         val w = WebView(this).apply { settings.apply { javaScriptEnabled = true; domStorageEnabled = true; allowFileAccess = false; allowContentAccess = false }; CookieManager.getInstance().setAcceptThirdPartyCookies(this, true) }
         val d = android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar).apply {
             setContentView(FrameLayout(context).apply { addView(w, -1, -1); Ui.fitSystemBars(this) })
-            setOnDismissListener { popup = null; w.destroy() }
+            setOnDismissListener { w.destroy() }
         }
-        popup = d
+        var open = true
+        // A window that was never shown gets no dismiss event, so it is destroyed here.
+        val close = { if (open) { open = false; closePopup = null; if (d.isShowing) d.dismiss() else w.destroy() } }
+        d.setOnCancelListener { open = false; closePopup = null }
+        closePopup = close
         w.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                 if (!r.isForMainFrame) return false
                 if (isGoogle(r.url)) { d.show(); return false }
                 if (isTorn(r.url) && d.isShowing) return false // Google handing the sign-in back to Torn
                 if (isTorn(r.url)) web.loadUrl(r.url.toString()) else outside(r.url)
-                v.post { if (d.isShowing) d.dismiss() else { v.destroy(); if (popup === d) popup = null } }
+                web.post { close() } // not v.post: a view that is not on screen never runs it
                 return true
             }
-            override fun onPageFinished(v: WebView, url: String?) { if (refused(url)) { d.dismiss(); googleHelp() } }
-            override fun onRenderProcessGone(v: WebView, x: RenderProcessGoneDetail): Boolean { d.dismiss(); return true }
+            override fun onPageFinished(v: WebView, url: String?) { if (refused(url)) { web.post { close() }; googleHelp() } }
+            override fun onRenderProcessGone(v: WebView, x: RenderProcessGoneDetail): Boolean { close(); return true }
         }
-        w.webChromeClient = object : WebChromeClient() { override fun onCloseWindow(v: WebView) { d.dismiss() } }
+        w.webChromeClient = object : WebChromeClient() { override fun onCloseWindow(v: WebView) { web.post { close() } } }
         return w
     }
 
