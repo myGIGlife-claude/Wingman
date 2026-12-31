@@ -29,6 +29,16 @@
 
         <activity android:name=".AccountActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
 
+        <!-- Torn itself. Its own task, so it keeps its place in the recent apps. Folding or rotating must not reload the page. -->
+        <activity android:name=".TornActivity" android:exported="true" android:label="Torn · Wingman" android:launchMode="singleTask" android:taskAffinity="com.wingman.app.torn"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode|fontScale">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <activity android:name=".LayoutActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />

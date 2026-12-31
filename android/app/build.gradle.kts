@@ -19,11 +19,14 @@ android {
         applicationId = "com.wingman.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 51
-        versionName = "1.22"
+        versionCode = 52
+        versionName = "1.23"
         // The server every install talks to, built in so players never type it. Override with -Pwingman.backend=... for your own backend.
         buildConfigField("String", "DEFAULT_BACKEND", "\"${(project.findProperty("wingman.backend") as String?) ?: "https://wingman.mygiglife.workers.dev"}\"")
     }
+    // The Torn screen runs the same scripts Torn PDA installs. One copy, packed from /userscript.
+    sourceSets { getByName("main") { assets.directories.add("../../userscript") } }
+    androidResources { ignoreAssetsPattern = "!*.mjs" }
     lint { checkReleaseBuilds = false } // the release lint needs extra downloads; the debug build and tests already run on every change
     signingConfigs {
         if (signing.getProperty("storeFile") != null) create("release") {
@@ -41,6 +44,7 @@ dependencies {
     implementation(libs.firebase.messaging)
     implementation(libs.work)
     implementation(libs.core.ktx)
+    implementation(libs.webkit)
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

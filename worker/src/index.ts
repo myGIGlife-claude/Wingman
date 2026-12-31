@@ -10,6 +10,7 @@ import { checkKey } from '../../backend/src/keycheck.ts';
 import { fetchFFTargets, FFError } from '../../backend/src/ff.ts';
 import { verifyKey, TornError } from './torn.ts';
 import { push } from './fcm.ts';
+import { layoutKey } from './layout.ts';
 import { sharedYata, warmShared } from './shared.ts';
 import {
   OWNER, getRelease, addTester, addDevice, getSettings, putSettings, setBought, getState, getUser, putUser, userByTokenHash, deleteUser,
@@ -226,6 +227,15 @@ async function route(req: Request, env: Env, url: URL): Promise<Response> {
     const obj = await env.RELEASES.get(rel.object);
     if (!obj) return fail(404, 'no release published');
     return new Response(obj.body, { headers: { 'content-type': 'application/vnd.android.package-archive', 'content-length': String(rel.size), 'x-sha256': rel.sha, 'cache-control': 'private, no-store' } });
+  }
+
+  // How a Torn page is laid out, with all text blanked out on the phone. Kept per page and screen width, never per player.
+  if (r === 'POST /layout') {
+    if (await tooMany(`layout:${c.uid}`, 60, 3600)) return fail(429, 'too many layouts, try later');
+    const text = await req.text(), key = layoutKey(text);
+    if (!key) return fail(400, 'invalid layout');
+    await env.RELEASES.put(key, text, { httpMetadata: { contentType: 'application/json' } });
+    return json({ ok: true });
   }
 
   if (r === 'POST /register') {

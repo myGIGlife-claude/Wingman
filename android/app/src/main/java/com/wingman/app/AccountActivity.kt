@@ -69,7 +69,7 @@ class AccountActivity : Activity() {
             bg {
                 val (c, t) = Api.send(this, "POST", "/signup", body(), hdr(), false)
                 if (c != 200) { say(errorOf(c, t), STOP); return@bg }
-                Prefs.put(this, "secret", JSONObject(t).getString("token"))
+                Prefs.put(this, "secret", JSONObject(t).getString("token")); TornKey.save(this, key.text.toString().trim())
                 FirebaseMessaging.getInstance().token.addOnSuccessListener { tk -> Prefs.put(this, "token", tk); bg { Api.register(this, tk); Api.refresh(this, true) } }
                 ui { draw() }
             }
@@ -93,16 +93,16 @@ class AccountActivity : Activity() {
                 val nk = field("new Torn API key", true); col.addView(nk)
                 button("Check and save new key", false) {
                     say("Checking…")
-                    bg { val (c2, t2) = Api.send(this, "PUT", "/key", JSONObject().put("tornKey", nk.text.toString().trim()).toString()); showResult(c2, t2, saved = c2 == 200) }
+                    bg { val (c2, t2) = Api.send(this, "PUT", "/key", JSONObject().put("tornKey", nk.text.toString().trim()).toString()); if (c2 == 200) TornKey.save(this, nk.text.toString().trim()); showResult(c2, t2, saved = c2 == 200) }
                 }
                 button("Delete my account", false) {
                     AlertDialog.Builder(this).setTitle("Delete account?").setMessage("This removes your key, settings and devices from the server.")
-                        .setPositiveButton("Delete") { _, _ -> bg { val (c2, t2) = Api.send(this, "DELETE", "/account"); if (c2 == 200) { Prefs.put(this, "secret", ""); ui { draw() } } else say(errorOf(c2, t2), STOP) } }
+                        .setPositiveButton("Delete") { _, _ -> bg { val (c2, t2) = Api.send(this, "DELETE", "/account"); if (c2 == 200) { Prefs.put(this, "secret", ""); TornKey.save(this, ""); ui { draw() } } else say(errorOf(c2, t2), STOP) } }
                         .setNegativeButton("Cancel", null).show()
                 }
             }
             Ui.linkLabels(col)
-            button("Sign out of this phone", false) { Prefs.put(this, "secret", ""); draw() }
+            button("Sign out of this phone", false) { Prefs.put(this, "secret", ""); TornKey.save(this, ""); draw() }
         }
     }
 

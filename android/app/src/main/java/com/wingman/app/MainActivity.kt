@@ -151,6 +151,8 @@ class MainActivity : Activity() {
         updateBar.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
         col.addView(updateBar)
 
+        col.addView(button("Open Torn", true) { startActivity(Intent(this, TornActivity::class.java)) })
+
         url = field("https://wingman.mygiglife.workers.dev"); secret = field("app secret"); secret.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         url.setText(Prefs.url(this)); secret.setText(Prefs.get(this, "secret"))
         dest = Picker(dests); method = Picker(methods); item = Picker(emptyList())

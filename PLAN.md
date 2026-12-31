@@ -1,10 +1,10 @@
-Last updated: 2026-12-31 18:46
+Last updated: 2026-12-31 21:25
 
 ## Goal
 Wingman (Torn OC run helper): GCP backend (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
 
 ## Current task
-Worker LIVE at https://wingman.mygiglife.workers.dev (D1 5649ef47, R2 wingman-releases, 7 secrets from ~/.config/wingman/worker-secrets.json). Live test passed; cron every minute OK, CPU 5-11 ms cron / 10-23 ms per user tick, no 1102 yet. v1.21 (a675324) built, emulator-checked and sent to Jonathan with the invite code; he signs up again on the new backend. Next: confirm his sign-up and widget data via D1, port infra/release.mjs to R2 + D1 release row, update CLAUDE.md deploy notes. Build needs android/app/google-services.json (gitignored; regenerate with infra/firebase.mjs).
+v1.23: our own Torn app, replacing Torn PDA (Jonathan, 2026-12-31: he only uses PDA to run the scripts). `TornActivity` = Torn's own pages in a WebView, bottom bar on phones, side bar from 600 dp (open Fold), text size, Wingman scripts packed from /userscript, Torn key encrypted on the phone (pages only see a stand-in), widgets and alerts open here. Next step: emulator check on fold35 and small35, then ask Jonathan to OK the worker deploy (POST /layout) and publishing 1.23.
 
 ## Tasks
 - [x] Backend: plan.ts + tests (11 pass)
@@ -35,7 +35,9 @@ Worker LIVE at https://wingman.mygiglife.workers.dev (D1 5649ef47, R2 wingman-re
 - [ ] Jonathan re-enters his FF Scouter key and settings in the app (his 2026-12-20 sign-up on the new backend started with defaults, so the attack list only uses his 10-player Torn list)
 - [x] 2026-12-31 Torn API review (spec 6.29.2, 34 calls checked live): targets moved from `user/list` (removed 2027-06-01) to `user/playerlists`; error 27 inside `organizedCrime` handled (Wingman userscript 1.1.4). Nothing else Wingman uses is deprecated.
 - [x] 2026-12-31 Worker deployed with that change (version 9184ff33, Jonathan OK; rollback: f691fc87)
-- [ ] App hardening (ship as v1.23): updater sha check fail-closed, drop unused REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, R8 minify, WorkManager network constraint
+- [ ] v1.23 Torn screen (see Current task). Done when: tests pass, seen on a small phone and the fold, Jonathan logs in and plays with it.
+- [ ] New look, page by page: read saved layouts from R2 (`layouts/<page>-<phone|fold|wide>.json`, text blanked on the phone), then one stylesheet per page. Order: home, items, gym, crimes, then what Jonathan uses most. Done when: each page checked at phone and fold width and Jonathan likes it.
+- [ ] App hardening (ship as v1.24): updater sha check fail-closed, drop unused REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, R8 minify, WorkManager network constraint
 - [x] 2026-12-20 Removed the retired Cloud Run deploy scripts from infra/ (Jonathan OK)
 - [x] 2026-12-27 Bazaar Fill userscript v1.0.0 (lowest of item market and bazaars, undercut $ or %, keep N). Buttons confirmed on Jonathan's real page. v1.1.0: settings link in the title bar, bigger movable message, choice of price sources, All button (ignores keep), long names no longer hide the buttons. v1.2.0: says when a Torn City shop pays more (v2 torn/items value.shops, checked against the real API). v1.3.0: links in that message to the shop and to a listing below the shop price (links only: Torn bans scripted buying/selling). v1.4.0: Shop deals list (weav3r /api/marketplace lowest_price + torn/items). v1.5.0: Sell to shops list (v2 user/inventory, one call per category, vs the undercut lowest bazaar price). v1.5.1: items whose shop link was tapped are hidden until inventory.timestamp is newer (Torn caches inventory 15 min; the timestamp parameter does NOT bypass it). v1.6.0: also runs on shops.php and bigalgunshop.php: Sell here panel (saved list, Sold button, auto cross-off via `.sell-items-list li[data-item]`, UNVERIFIED on the real page) and Back to my list reopens the list. v1.7.0: the panel shows on every city shop page and makes its own list if there is none from the last hour (before, it silently showed nothing); shop links from the list open in the same tab so going back returns to the list. Torn PDA's X always leaves its browser (`_exitBrowserToApp`), a script can't change that. v1.8.0: Update prices button on Manage your Bazaar (one item a second, old and new price list, leaves risky ones alone, Torn's Save Changes stays manual). Tested on a mock page only; selectors `[class*="price___"] input` and the title bar come from public scripts, UNVERIFIED on the real page. v1.9.0 (Jonathan chose it): the price to beat skips a single item more than 5% below the next listing; Torn's green/red % is against market value, not the lowest price.
 - [x] 2026-12-27 Wingman Auction Item Compare userscript v1.0.0 (separate script, amarket.php): closest bazaar/item market/past auction matches vs the bid. Tested on a mock page with live API data; needs Jonathan's screenshot of the real auction page.
@@ -68,6 +70,8 @@ Worker LIVE at https://wingman.mygiglife.workers.dev (D1 5649ef47, R2 wingman-re
 - 2026-10-28: Multi-user on Cloud Run + Firestore. Owner keeps legacy doc paths (no migration). Sign-up closed until INVITE_CODE secret exists; KEY_ENC_SECRET secret must exist first (creating secrets was blocked in auto mode; Jonathan or an allowed session creates it).
 
 - 2026-11-27: Audit done (2 medium: /keycheck invite brute force, unbounded /register). GCP billing unlinked; Jonathan asked for the free Cloudflare backend.
+
+- 2026-12-31: Own app = Torn's real pages in our WebView plus our own look, not rebuilt screens: the API is read-only, so playing needs Torn's pages. Claude never logs in or loads Torn pages itself; layouts are saved while Jonathan plays. Google sign-in does not work inside app web views: he logs in with email and password.
 
 ## Known issues
 - Sign-up is open to anyone with the invite code (secrets created 2026-10-28; auto mode blocks secret writes from Claude, now in worker secrets). Real end-to-end sign-up with a Torn key not yet tested.

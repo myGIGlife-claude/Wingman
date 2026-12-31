@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
 import { signJwt } from '../src/jwt.ts';
+import { layoutKey } from '../src/layout.ts';
 import { TornError, isKeyProblem, isTransient } from '../src/torn.ts';
 
 test('service-account JWT is RS256-signed with the right claims', async () => {
@@ -21,4 +22,14 @@ test('Torn error 18 is a key problem and 24 is transient', () => {
   assert.equal(isTransient(new TornError(24, 'unavailable')), true);
   assert.equal(isTransient(new TornError(18, 'paused')), false);
   assert.equal(isTransient(new Error('network')), true);
+});
+
+test('a page layout is stored by page and width, anything else is refused', () => {
+  const l = (o: object) => layoutKey(JSON.stringify({ page: 'page-crimes', width: 'fold', tree: {}, ...o }));
+  assert.equal(l({}), 'layouts/page-crimes-fold.json');
+  assert.equal(l({ page: '../wingman-51.apk' }), null);
+  assert.equal(l({ width: '../x' }), null);
+  assert.equal(l({ tree: 'x' }), null);
+  assert.equal(layoutKey('not json'), null);
+  assert.equal(layoutKey('null'), null);
 });
