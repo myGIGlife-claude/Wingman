@@ -59,7 +59,8 @@ class TornActivity : Activity() {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         web = WebView(this).apply {
             setBackgroundColor(INK)
-            settings.apply { javaScriptEnabled = true; domStorageEnabled = true; allowFileAccess = false; allowContentAccess = false; textZoom = zoom() }
+            settings.apply { javaScriptEnabled = true; domStorageEnabled = true; allowFileAccess = false; allowContentAccess = false; textZoom = zoom(); setSupportMultipleWindows(true); javaScriptCanOpenWindowsAutomatically = true }
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true) // sign-in buttons run in a frame of their own
             webViewClient = Client(); webChromeClient = Chrome()
         }
         bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { progressTintList = ColorStateList.valueOf(AMBER); visibility = View.GONE }
@@ -98,7 +99,7 @@ class TornActivity : Activity() {
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); wanted(i)?.let { web.loadUrl(it) } }
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); web.saveState(o) }
     override fun onPause() { super.onPause(); CookieManager.getInstance().flush() }
-    override fun onDestroy() { net.shutdownNow(); page.removeView(web); web.destroy(); super.onDestroy() }
+    override fun onDestroy() { popup?.dismiss(); net.shutdownNow(); page.removeView(web); web.destroy(); super.onDestroy() }
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); arrange() } // folding keeps the page as it is
 
     private fun back() { if (web.canGoBack()) web.goBack() else moveTaskToBack(true) }
@@ -253,10 +254,10 @@ class TornActivity : Activity() {
         }
     }
 
-    // Google does not allow its sign-in inside app web views.
+    // Shown only when Google refuses to sign in inside the app.
     private fun googleHelp() {
-        AlertDialog.Builder(this).setTitle("Google sign-in doesn't work here")
-            .setMessage("Google blocks its sign-in inside apps like this one. Use your Torn email and password instead. If you have only ever used Google, tap Forgot password on Torn's login page and enter your Google email address to set a password.")
+        AlertDialog.Builder(this).setTitle("Google refused to sign in here")
+            .setMessage("Google can block its sign-in inside apps. Use your Torn email and password instead. If you have only ever used Google, tap Forgot password on Torn's login page and enter your Google email address to set a password.")
             .setPositiveButton("OK", null).show()
     }
 
@@ -265,18 +266,51 @@ class TornActivity : Activity() {
         private var failed = false
         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
             if (!r.isForMainFrame || isTorn(r.url)) return false
-            if (r.url.host == "accounts.google.com") { googleHelp(); return true }
-            if (r.url.scheme == "https" || r.url.scheme == "http") try { startActivity(Intent(Intent.ACTION_VIEW, r.url)) } catch (e: android.content.ActivityNotFoundException) { /* no browser */ }
+            if (isGoogle(r.url)) return false
+            outside(r.url)
             return true
         }
         override fun onPageStarted(v: WebView, url: String?, i: Bitmap?) { failed = false }
-        override fun onPageFinished(v: WebView, url: String?) { if (!failed) offline.visibility = View.GONE; shoot() }
+        override fun onPageFinished(v: WebView, url: String?) { if (!failed) offline.visibility = View.GONE; if (refused(url)) googleHelp(); shoot() }
         override fun doUpdateVisitedHistory(v: WebView, url: String?, again: Boolean) { markPlace(url); shoot() }
         override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) { failed = true; offline.visibility = View.VISIBLE } }
         override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { recreate(); return true }
     }
 
+    private fun outside(u: Uri) { if (u.scheme == "https" || u.scheme == "http") try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (e: android.content.ActivityNotFoundException) { /* no browser */ } }
+
+    // A new window the page asked for. Google sign-in stays in a window over the page, because it reports back to the page that opened it. Other links open as usual.
+    private var popup: android.app.Dialog? = null
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun openWindow(): WebView {
+        popup?.dismiss()
+        val w = WebView(this).apply { settings.apply { javaScriptEnabled = true; domStorageEnabled = true; allowFileAccess = false; allowContentAccess = false }; CookieManager.getInstance().setAcceptThirdPartyCookies(this, true) }
+        val d = android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar).apply {
+            setContentView(FrameLayout(context).apply { addView(w, -1, -1); Ui.fitSystemBars(this) })
+            setOnDismissListener { popup = null; w.destroy() }
+        }
+        popup = d
+        w.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                if (!r.isForMainFrame) return false
+                if (isGoogle(r.url)) { d.show(); return false }
+                if (isTorn(r.url) && d.isShowing) return false // Google handing the sign-in back to Torn
+                if (isTorn(r.url)) web.loadUrl(r.url.toString()) else outside(r.url)
+                v.post { if (d.isShowing) d.dismiss() else { v.destroy(); if (popup === d) popup = null } }
+                return true
+            }
+            override fun onPageFinished(v: WebView, url: String?) { if (refused(url)) { d.dismiss(); googleHelp() } }
+            override fun onRenderProcessGone(v: WebView, x: RenderProcessGoneDetail): Boolean { d.dismiss(); return true }
+        }
+        w.webChromeClient = object : WebChromeClient() { override fun onCloseWindow(v: WebView) { d.dismiss() } }
+        return w
+    }
+
     private inner class Chrome : WebChromeClient() {
+        override fun onCreateWindow(v: WebView, dialog: Boolean, tapped: Boolean, m: android.os.Message): Boolean {
+            if (!tapped) return false // no pop-ups the player didn't ask for
+            (m.obj as WebView.WebViewTransport).webView = openWindow(); m.sendToTarget(); return true
+        }
         override fun onProgressChanged(v: WebView, p: Int) { bar.progress = p; bar.visibility = if (p < 100) View.VISIBLE else View.GONE }
         override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
             picking?.onReceiveValue(null); picking = cb
@@ -294,6 +328,8 @@ class TornActivity : Activity() {
         private const val HOME = "https://www.torn.com/"
         private val TORN = setOf("https://www.torn.com")
         fun isTorn(u: Uri) = u.scheme == "https" && (u.host == "torn.com" || u.host?.endsWith(".torn.com") == true)
+        private fun isGoogle(u: Uri) = u.scheme == "https" && (u.host == "accounts.google.com" || u.host == "accounts.youtube.com")
+        private fun refused(url: String?) = url != null && isGoogle(Uri.parse(url)) && (url.contains("disallowed_useragent") || url.contains("/signin/rejected") || url.contains("/oauth/error"))
         private val INK = Color.parseColor("#0E0E0C"); private val CARD = Color.parseColor("#17160F")
         private val AMBER = Color.parseColor("#FFB627"); private val PAPER = Color.parseColor("#EDE7D3"); private val DIM = Color.parseColor("#B0A88F")
     }
