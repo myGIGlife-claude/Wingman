@@ -31,7 +31,7 @@ Worker LIVE at https://wingman.mygiglife.workers.dev (D1 5649ef47, R2 wingman-re
 - [ ] Cloudflare Workers port in `worker/` (D1 + cron + R2 + FCM HTTP v1). Done when: local tests pass, deployed worker ticks for the owner key, Jonathan OKs pointing the app at it.
 - [x] 2026-12-20 GitHub cleanup: 0 Dependabot alerts (backend lockfile refresh, wrangler 4.176.0), Android deps AGP 9.5.3 / BoM 35.3.0 / core-ktx 1.20.0 (emulator + CI green)
 - [x] 2026-12-31 Ported infra/release.mjs to R2 + D1 release row (tested with --local; first real publish = 1.22, needs Jonathan's OK)
-- [ ] v1.22 (code 51): Torn retired loader.php, so attack/crimes/travel links use page.php (app, alerts, userscript 1.1.5). Emulator check done (attack list widget row opens page.php?sid=attack). Left, with Jonathan's OK: `cd worker && npx wrangler deploy`, then publish android/app/build/outputs/apk/release/app-release.apk with infra/release.mjs
+- [x] 2026-12-31 v1.22 (code 51) published to R2 + D1 and worker deployed (version 1b9e62fb, Jonathan OK; rollback: 9184ff33): Torn retired loader.php, so attack/crimes/travel links use page.php (app, alerts, userscript 1.1.5). Waiting for Jonathan to confirm on his phone
 - [ ] Jonathan re-enters his FF Scouter key and settings in the app (his 2026-12-20 sign-up on the new backend started with defaults, so the attack list only uses his 10-player Torn list)
 - [x] 2026-12-31 Torn API review (spec 6.29.2, 34 calls checked live): targets moved from `user/list` (removed 2027-06-01) to `user/playerlists`; error 27 inside `organizedCrime` handled (Wingman userscript 1.1.4). Nothing else Wingman uses is deprecated.
 - [x] 2026-12-31 Worker deployed with that change (version 9184ff33, Jonathan OK; rollback: f691fc87)
