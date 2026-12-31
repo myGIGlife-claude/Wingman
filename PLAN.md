@@ -1,11 +1,11 @@
-Last updated: 2026-12-31 22:53
+Last updated: 2026-12-31 23:12
 
 ## Goal
 Wingman (Torn OC run helper): GCP backend (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
 
 ## Current task
 v1.23: our own Torn app, replacing Torn PDA (Jonathan, 2026-12-31: he only uses PDA to run the scripts). `TornActivity` = Torn's own pages in a WebView, bottom bar on phones, side bar from 600 dp (open Fold), text size, Wingman scripts packed from /userscript, Torn key encrypted on the phone (pages only see a stand-in), widgets and alerts open here. Developer mode (Jonathan's request) sends a screenshot of each opened page to R2 `shots/<uid>/<time>-<page>-<width>.jpg`; login, settings and password pages are never sent. Checked on fold35 at open and phone width with a stand-in page: bars, fold without reload, scripts, uploads, key storage, alert link. NOT checked: real Torn login and Torn's Cloudflare "are you human" check inside our app (the test phone stayed on it; never bypass it).
-Next step, waiting for Jonathan's OK: `cd worker && npx wrangler deploy`, then publish app-release.apk 1.23 (code 52) with infra/release.mjs. Then he picks Developer mode and plays; read the screenshots and layouts and start the new look.
+v1.23 (code 52) published and worker deployed 2026-12-31 with Jonathan's OK. Release build not yet seen loading Torn's page on a test phone (server overloaded). Next step: he picks Developer mode and plays; read the screenshots and layouts and start the new look.
 Google login: Torn PDA's public docs (docs/webview/remote-debugging.md) show it runs inside its in-app browser with the normal web view name plus its own suffix, no disguise found. Ours now lets accounts.google.com load, with its pop-up window, and shows the set-a-password help only if Google refuses. Checked on small35: Google's sign-in page opens in the pop-up, Back closes it, Torn new-window links open in the app, refusal message shows. NOT checked with a real login; Google may still refuse the step after the email. Third-party apps are read for behavior only: never copy their code or keys, never push them here.
 
 ## Tasks
