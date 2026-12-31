@@ -238,7 +238,7 @@ class TornActivity : Activity() {
         val name = Shots.name(url) ?: return
         val now = System.currentTimeMillis(); val spot = "$url ${web.width}"
         if (!hasWindowFocus() || web.width == 0 || now - (lastShot[spot] ?: 0) < 10 * 60_000) return // the same page at the same size: once in 10 minutes
-        web.evaluateJavascript("!!window._cf_chl_opt||!!document.querySelector('input[type=password]')") { skip -> // the "are you human" page, or a password on screen
+        web.evaluateJavascript("!!window._cf_chl_opt||!!document.querySelector('input[type=password],input[autocomplete=one-time-code]')||/two-factor authentication/i.test(document.body.innerText)") { skip -> // the "are you human" page, or a password or login code on screen
             if (skip != "false" || web.url != url || isDestroyed) return@evaluateJavascript
             val pic = Bitmap.createBitmap(web.width, web.height, Bitmap.Config.ARGB_8888)
             val at = IntArray(2).also { web.getLocationInWindow(it) }
