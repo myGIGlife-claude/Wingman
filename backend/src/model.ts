@@ -93,7 +93,7 @@ export function widgetModel(p: any, cfg: Cfg & { tz: string }, bought: boolean, 
     w.countdownTo = p.leaveBy; w.countdownLabel = 'LEAVE BY';
     w.showBought = !bought;
     w.sub = s ? `${s.qty} in stock · ${money(s.cost)} · ${ago(t, s.update)}` : 'stock unknown';
-    if (bought || late) w.primary = { label: 'FLY HOME', url: `${TORN}/travelagency.php`, style: late ? 'stop' : 'amber' };
+    if (bought || late) w.primary = { label: 'FLY HOME', url: `${TORN}/page.php?sid=travel`, style: late ? 'stop' : 'amber' };
     else if (s && s.qty > 0) w.primary = { label: buyLabel(p), url: `${TORN}/index.php`, style: 'amber' };
     else w.primary = { label: 'WATCHING STOCK', url: `${TORN}/index.php`, style: 'ghost' };
   } else if (p.phase === 'hospital' || p.phase === 'jail' || p.phase === 'federal') {

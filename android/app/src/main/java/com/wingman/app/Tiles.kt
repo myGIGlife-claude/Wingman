@@ -47,7 +47,7 @@ object Tiles {
     fun group(d: DashDef): String = if (d.button) "Shortcuts" else GROUP_OF[d.id] ?: "Status"
     const val ACTIONS_DEFAULT = "fly,gym,crimes,items"
     const val DASH_DEFAULT = "oc,energy,xanax,hospital,gym,fly,crimes,spin"
-    val SHORTCUT_URL = mapOf("gym" to "/gym.php", "fly" to "/travelagency.php", "crimes" to "/loader.php?sid=crimes", "items" to "/item.php", "spin" to "/page.php?sid=spinTheWheel")
+    val SHORTCUT_URL = mapOf("gym" to "/gym.php", "fly" to "/page.php?sid=travel", "crimes" to "/page.php?sid=crimes", "items" to "/item.php", "spin" to "/page.php?sid=spinTheWheel")
     fun dash(csv: String): List<String> = csv.split(',').filter { id -> DASH.any { it.id == id } }
     val EXTRA = setOf("trip", "stock", "buymax", "next", "cash", "drug", "booster", "medical")
     const val DEFAULT = "life,energy,jail,hospital,oc"
@@ -289,8 +289,8 @@ object Tiles {
     // Quick buttons that open the right Torn page. Fly can lock itself.
     class Btn(val id: String, val label: String, val url: String)
     val BUTTONS = listOf(
-        Btn("fly", "FLY", "https://www.torn.com/travelagency.php"), Btn("gym", "GYM", "https://www.torn.com/gym.php"),
-        Btn("crimes", "CRIMES", "https://www.torn.com/loader.php?sid=crimes"), Btn("items", "ITEMS", "https://www.torn.com/item.php"),
+        Btn("fly", "FLY", "https://www.torn.com/page.php?sid=travel"), Btn("gym", "GYM", "https://www.torn.com/gym.php"),
+        Btn("crimes", "CRIMES", "https://www.torn.com/page.php?sid=crimes"), Btn("items", "ITEMS", "https://www.torn.com/item.php"),
     )
     const val DEFAULT_BUTTONS = "fly,gym,crimes"
 

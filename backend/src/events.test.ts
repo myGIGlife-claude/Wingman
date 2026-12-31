@@ -80,3 +80,12 @@ test('NPC alerts: live fires on the change to live, soon fires once inside 10 mi
   assert.deepEqual(npcEvents('none', { ...set, at: 2000 }, 1000), []);
   assert.deepEqual(npcEvents('none', null, 1000), []);
 });
+
+test('no source file links to a Torn page that was retired', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  for (const dir of ['./', '../../userscript/', '../../android/app/src/main/java/com/wingman/app/']) {
+    const base = new URL(dir, import.meta.url);
+    for (const f of readdirSync(base).filter(n => /\.(ts|js|kt)$/.test(n) && !n.includes('.test.') && n !== 'Opener.kt'))
+      assert.doesNotMatch(readFileSync(new URL(f, base), 'utf8').replace(/^\/\/ @match.*$/gm, ''), /loader\.php|travelagency\.php/, f);
+  }
+});

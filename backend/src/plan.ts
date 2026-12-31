@@ -127,8 +127,8 @@ export function computePlan(x: { user: any; oc: any; cfg: Cfg; t: number; learne
   p.steps.push({ id: 'gym', label: 'Train in the gym', ready: e.maximum > 0 && e.current >= e.maximum,
     cur: e.current, max: e.maximum, at: e.fulltime ? t + e.fulltime : null, href: '/gym.php' });
   p.steps.push({ id: 'crimes', label: 'Do your crimes', ready: n.maximum > 0 && n.current >= n.maximum,
-    cur: n.current, max: n.maximum, at: n.fulltime ? t + n.fulltime : null, href: '/loader.php?sid=crimes' });
-  p.steps.push({ id: 'fly', label: `Fly to ${target.name}`, ready: !!cfg.item && p.fits && p.flyOk && !p.ocNow, href: '/travelagency.php' });
+    cur: n.current, max: n.maximum, at: n.fulltime ? t + n.fulltime : null, href: '/page.php?sid=crimes' });
+  p.steps.push({ id: 'fly', label: `Fly to ${target.name}`, ready: !!cfg.item && p.fits && p.flyOk && !p.ocNow, href: '/page.php?sid=travel' });
   p.next = p.steps.find((s: Step) => s.ready) || null;
 
   if (o.ready && !p.fits && !p.ocNow) {

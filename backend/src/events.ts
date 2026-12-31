@@ -18,7 +18,7 @@ export function diffEvents(prev: Prev, p: any, cfg: { item: string; tz: string }
   if (p.phase === 'home') {
     if (nextId === 'fly' && prev.nextId !== 'fly') {
       add(`fly:${p.oc.ready}:${p.target.id}:${prev.homeAt ?? 0}`, 'ready_to_fly',
-        `Ready to fly to ${p.target.name}${p.flyBy ? ` — ${spare(p.flyBy - t)} to spare` : ''}`, `${TORN}/travelagency.php`);
+        `Ready to fly to ${p.target.name}${p.flyBy ? ` — ${spare(p.flyBy - t)} to spare` : ''}`, `${TORN}/page.php?sid=travel`);
     } else if (nextId && nextId !== 'fly' && nextId !== prev.nextId) {
       const s = p.next;
       add(`step:${s.id}:${Math.floor(t / 3600)}`, 'step_ready', `${s.label} is ready`, TORN + s.href);
@@ -41,7 +41,7 @@ export function diffEvents(prev: Prev, p: any, cfg: { item: string; tz: string }
       add(`restock:${arrival}:${p.stock.update}`, 'restock', `${item} back in stock — buy max (${n})`, shop);
     }
     if (p.leaveBy != null) {
-      const home = `${TORN}/travelagency.php`;
+      const home = `${TORN}/page.php?sid=travel`;
       if (t >= p.leaveBy) add(`leave0:${arrival}`, 'leave_now', 'Leave now — fly home for your OC', home);
       else if (p.leaveBy - t <= 300) add(`leave5:${arrival}`, 'leave_soon', `Leave ${p.here.name} within 5 min to make your OC`, home);
     }
@@ -65,7 +65,7 @@ export function statusEvents(prev: Partial<Flags> | undefined, now: Flags, t: nu
   const fell = (k: keyof Flags) => prev[k] === true && !now[k];
   const add = (type: string, text: string, url: string | null) => out.push({ key: `${type}:${b}`, type, text, url });
   if (rose('energy')) add('energy_full', 'Energy is full', `${TORN}/gym.php`);
-  if (rose('nerve')) add('nerve_full', 'Nerve is full', `${TORN}/loader.php?sid=crimes`);
+  if (rose('nerve')) add('nerve_full', 'Nerve is full', `${TORN}/page.php?sid=crimes`);
   if (rose('life')) add('life_full', 'Health is full', null);
   if (rose('drug')) add('drug_ready', 'Drug cooldown is over', `${TORN}/item.php`);
   if (rose('booster')) add('booster_ready', 'Booster cooldown is over', `${TORN}/item.php`);
@@ -81,7 +81,7 @@ export function statusEvents(prev: Partial<Flags> | undefined, now: Flags, t: nu
 export function abroadLongEvents(p: any, arrival: number | null | undefined, t: number): Evt[] {
   if (p.phase !== 'abroad' || !arrival || t - arrival < ABROAD_LONG_SECS) return [];
   const h = Math.floor((t - arrival) / 3600);
-  return [{ key: `abroad_long:${arrival}`, type: 'abroad_long', text: `Still in ${p.here?.name ?? 'a foreign country'} after ${h}h`, url: `${TORN}/travelagency.php` }];
+  return [{ key: `abroad_long:${arrival}`, type: 'abroad_long', text: `Still in ${p.here?.name ?? 'a foreign country'} after ${h}h`, url: `${TORN}/page.php?sid=travel` }];
 }
 
 // Medals and honors earned since the last look. A missing count on either side never fires.
@@ -104,7 +104,7 @@ export function chainEvents(ch: { current: number; left: number } | null | undef
 export function npcEvents(prevState: string | undefined, f: { state: string; at: number | null; targetId: number | null; targetName: string | null } | null | undefined, t: number): Evt[] {
   if (!f) return [];
   const out: Evt[] = [];
-  const hit = f.targetId ? `${TORN}/page.php?sid=attack&user2ID=${f.targetId}` : `${TORN}/loader.php?sid=attack`;
+  const hit = f.targetId ? `${TORN}/page.php?sid=attack&user2ID=${f.targetId}` : `${TORN}/page.php?sid=list&type=targets`;
   if (f.state === 'live' && prevState && prevState !== 'live') out.push({ key: `npc_live:${f.at ?? 0}`, type: 'npc_attack', text: `NPC attack is underway${f.targetName ? ` — ${f.targetName} first` : ''}`, url: hit });
   if (f.state === 'set' && f.at && f.at - t > 0 && f.at - t <= 600) out.push({ key: `npc_soon:${f.at}`, type: 'npc_soon', text: `NPC attack starts in ${Math.ceil((f.at - t) / 60)} min`, url: hit });
   return out;

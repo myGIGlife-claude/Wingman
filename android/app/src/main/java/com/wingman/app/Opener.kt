@@ -9,7 +9,8 @@ object Opener {
     private const val PDA = "com.manuito.tornpda"
 
     fun open(c: Context, url: String) {
-        val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // Torn retired loader.php in favor of page.php; saved shortcuts and older alerts can still hold the old address.
+        val view = Intent(Intent.ACTION_VIEW, Uri.parse(url.replace("torn.com/loader.php?", "torn.com/page.php?"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val tryList = listOf(
             Intent(view).setPackage(PDA),
             c.packageManager.getLaunchIntentForPackage(PDA),

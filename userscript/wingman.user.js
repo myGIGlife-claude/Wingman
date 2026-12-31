@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman
 // @namespace    ocrp.torn
-// @version      1.1.4
+// @version      1.1.5
 // @description  Torn PDA helper: OC countdown, "does a trip fit before my OC?" check, foreign stock watch with restock alarm, and a home checklist (Xanax, gym, crimes). Reads the API only. Every game action stays your tap.
 // @match        https://www.torn.com/*
 // @grant        GM_xmlhttpRequest
@@ -193,9 +193,9 @@
     p.steps.push({ id: 'gym', label: 'Train in the gym', ready: e.maximum > 0 && e.current >= e.maximum,
       cur: e.current, max: e.maximum, at: e.fulltime ? t + e.fulltime : null, href: '/gym.php', go: 'Open gym' });
     p.steps.push({ id: 'crimes', label: 'Do your crimes', ready: n.maximum > 0 && n.current >= n.maximum,
-      cur: n.current, max: n.maximum, at: n.fulltime ? t + n.fulltime : null, href: '/loader.php?sid=crimes', go: 'Open crimes' });
+      cur: n.current, max: n.maximum, at: n.fulltime ? t + n.fulltime : null, href: '/page.php?sid=crimes', go: 'Open crimes' });
     p.steps.push({ id: 'fly', label: `Fly to ${target.name}`, ready: !!cfg.item && p.fits && p.flyOk && !p.ocNow,
-      href: '/travelagency.php', go: 'Open travel agency' });
+      href: '/page.php?sid=travel', go: 'Open travel agency' });
     p.next = p.steps.find(s => s.ready) || null;
 
     if (o.ready && !p.fits && !p.ocNow) {
@@ -589,7 +589,7 @@
           + `<button class="ocrp-btn ghost" data-act="bought">I bought it ✓</button>`;
       } else {
         h += `<div class="ocrp-sub">Done shopping — fly home.</div>`
-          + `<div class="ocrp-btns"><a class="ocrp-btn" href="/travelagency.php">Travel home</a>`
+          + `<div class="ocrp-btns"><a class="ocrp-btn" href="/page.php?sid=travel">Travel home</a>`
           + `<button class="ocrp-btn ghost" data-act="unbought">Undo</button></div>`;
       }
       h += `</section>`;

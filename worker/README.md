@@ -144,11 +144,10 @@ Then point the app and the userscript at the `workers.dev` URL (or a custom doma
 
 ### Publishing a release
 
-`infra/release.mjs` still writes Firestore and GCS. On Workers, upload the APK to R2 and record it in D1:
+`infra/release.mjs` uploads the APK to R2, then records it in D1 (add `--local` to try it on the local copies):
 
 ```sh
-npx wrangler r2 object put wingman-releases/wingman-<code>.apk --file app-release.apk --remote
-npx wrangler d1 execute wingman --remote --command "INSERT INTO shared (k, json, at) VALUES ('release', json('{\"code\":<code>,\"name\":\"<name>\",\"size\":<bytes>,\"sha\":\"<sha256>\",\"object\":\"wingman-<code>.apk\",\"notes\":\"<notes>\"}'), unixepoch()) ON CONFLICT(k) DO UPDATE SET json = excluded.json, at = excluded.at"
+cd infra && node release.mjs <apk> <versionCode> <versionName> "<notes>"
 ```
 
 ## Testing

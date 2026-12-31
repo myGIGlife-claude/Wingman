@@ -329,7 +329,7 @@ class WingmanWidget : AppWidgetProvider() {
             val a = Cell("ROUND TRIP", null, "amber", Tiles.dur(fly * 2), "to $dest and back")
             val b = when { slack == null -> Cell("FLY WINDOW", null, "go", "OPEN", "no OC clock"); slack > 0 -> Cell("FLY LOCKS IN", ok, color, sub = "trip + ${f.optLong("flyBufferSecs") / 60}m buffer"); else -> Cell("FLY", null, "stop", "LOCKED", "stay in Torn") }
             add(panel(c, Panel("NEXT TRIP · ${dest.uppercase()}", null, color, a, b), now))
-            val tap = Notifier.openIntent(c, "https://www.torn.com/travelagency.php", 30, if (ok > 0) ok else 0)
+            val tap = Notifier.openIntent(c, "https://www.torn.com/page.php?sid=travel", 30, if (ok > 0) ok else 0)
             add(row(c, 8, listOf(wbtn(c, if (locked) "FLY LOCKED" else "FLY TO ${dest.uppercase()}", if (locked) "lock" else "fly", if (locked) "ghost" else "amber", tap), refresh)))
         }
 
@@ -374,26 +374,26 @@ class WingmanWidget : AppWidgetProvider() {
                 v.setTextColor(R.id.tg_ff, rgb(k)); v.setInt(R.id.tg_ff, "setBackgroundResource", chipBg(k))
             }
             if (!compact) { v.setTextViewText(R.id.tg_pill, "● ATTACK"); v.setTextColor(R.id.tg_pill, GO); v.setInt(R.id.tg_pill, "setBackgroundResource", R.drawable.chip_go) }
-            v.setOnClickFillInIntent(R.id.tg_row, Intent().putExtra("url", "https://www.torn.com/loader.php?sid=attack&user2ID=${t.optLong("id")}"))
+            v.setOnClickFillInIntent(R.id.tg_row, Intent().putExtra("url", "https://www.torn.com/page.php?sid=attack&user2ID=${t.optLong("id")}"))
             return v
         }
 
         // One item per widget, chosen when you add it. It fills the whole widget with large text.
         // Where tapping a Single widget goes: the Torn page for what it shows. Null means just refresh.
         fun singlePath(item: String, f: JSONObject): String? = when (item) {
-            "location", "trip", "stock", "buymax" -> if (f.optString("phase") == "abroad") "/index.php" else "/travelagency.php"
+            "location", "trip", "stock", "buymax" -> if (f.optString("phase") == "abroad") "/index.php" else "/page.php?sid=travel"
             "energy", "trains" -> "/gym.php"
-            "nerve" -> "/loader.php?sid=crimes"
+            "nerve" -> "/page.php?sid=crimes"
             "life", "xanax", "drug", "booster", "medical", "addiction" -> "/item.php"
             "hospital" -> "/hospitalview.php"
             "jail" -> "/jailview.php"
             "oc" -> "/factions.php?step=your#/tab=crimes"
             "cash" -> "/bank.php"
-            "next" -> when (f.optString("next")) { "fly" -> "/travelagency.php"; "gym" -> "/gym.php"; "crimes" -> "/loader.php?sid=crimes"; else -> "/item.php" }
+            "next" -> when (f.optString("next")) { "fly" -> "/page.php?sid=travel"; "gym" -> "/gym.php"; "crimes" -> "/page.php?sid=crimes"; else -> "/item.php" }
             "targets" -> "/page.php?sid=list&type=targets"
             "chain", "chainhits", "chainresp", "chainlast" -> "/factions.php?step=your#/tab=main"
             "war" -> "/factions.php?step=your#/tab=wars"
-            "npc" -> f.optJSONObject("npc")?.optLong("targetId")?.takeIf { it > 0 }?.let { "/loader.php?sid=attack&user2ID=$it" } ?: "/page.php?sid=list&type=targets"
+            "npc" -> f.optJSONObject("npc")?.optLong("targetId")?.takeIf { it > 0 }?.let { "/page.php?sid=attack&user2ID=$it" } ?: "/page.php?sid=list&type=targets"
             "events" -> "/events.php#/step=all"
             "education" -> "/page.php?sid=education"
             "refills" -> "/page.php?sid=points"
@@ -421,7 +421,7 @@ class WingmanWidget : AppWidgetProvider() {
             // Shortcut buttons: the whole widget is the button.
             val custom = try { org.json.JSONArray(Prefs.get(c, "custom")) } catch (e: Exception) { org.json.JSONArray() }
             val shortcut: Triple<String, String, String>? = when (item) {   // label, icon, path
-                "gym" -> Triple("GYM", "zap", "/gym.php"); "fly" -> Triple("FLY", "fly", "/travelagency.php"); "crimes" -> Triple("CRIMES", "target", "/loader.php?sid=crimes")
+                "gym" -> Triple("GYM", "zap", "/gym.php"); "fly" -> Triple("FLY", "fly", "/page.php?sid=travel"); "crimes" -> Triple("CRIMES", "target", "/page.php?sid=crimes")
                 "items" -> Triple("ITEMS", "box", "/item.php"); "spin" -> Triple("SPIN THE WHEEL", "spin", "/page.php?sid=spinTheWheel")
                 "c1", "c2", "c3", "c4" -> custom.optJSONObject(item.removePrefix("c").toInt() - 1)?.takeIf { it.optString("path").startsWith("/") }
                     ?.let { Triple(it.optString("name").ifEmpty { "LINK" }.uppercase().take(14), "link", it.optString("path")) }
@@ -509,8 +509,8 @@ class WingmanWidget : AppWidgetProvider() {
             return ids.mapIndexedNotNull { i, id ->
                 val tap = { path: String, before: Long -> Notifier.openIntent(c, "https://www.torn.com$path", 70 + i, before) }
                 when (id) {
-                    "fly" -> qbtn(c, "FLY", "fly", Tiles.flyBlocked(f, now), tap("/travelagency.php", f.optLong("flyOkUntil", 0)), lay)
-                    "gym" -> qbtn(c, "GYM", "zap", false, tap("/gym.php", 0), lay); "crimes" -> qbtn(c, "CRIMES", "target", false, tap("/loader.php?sid=crimes", 0), lay)
+                    "fly" -> qbtn(c, "FLY", "fly", Tiles.flyBlocked(f, now), tap("/page.php?sid=travel", f.optLong("flyOkUntil", 0)), lay)
+                    "gym" -> qbtn(c, "GYM", "zap", false, tap("/gym.php", 0), lay); "crimes" -> qbtn(c, "CRIMES", "target", false, tap("/page.php?sid=crimes", 0), lay)
                     "items" -> qbtn(c, "ITEMS", "box", false, tap("/item.php", 0), lay); "spin" -> qbtn(c, "SPIN", "spin", false, tap("/page.php?sid=spinTheWheel", 0), lay)
                     else -> custom.optJSONObject(id.removePrefix("c").toIntOrNull()?.minus(1) ?: -1)?.let { o ->
                         val path = o.optString("path"); if (!path.startsWith("/")) null else qbtn(c, o.optString("name").ifEmpty { "LINK" }.uppercase().take(8), "link", false, tap(path, 0), lay)
