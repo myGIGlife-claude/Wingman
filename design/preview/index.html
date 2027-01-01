@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Wingman app preview</title>
+<meta name="claude:search" content="Clickable design preview of the Wingman Android app, a helper for the game Torn. Tap through its screens, buttons, alerts and dialogs, and switch the situation (at home, flying, abroad, leave now) to see how the app reacts. Dark departure-board look with a large colored field and flip-board countdown.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="app.css"></head>
+<body>
+<aside class="tools" aria-label="Preview controls">
+  <h1>Wingman preview</h1>
+  <p class="wide">Everything in the phone works. Pick a situation to see the app react. Players, prices and times are samples; gray pages stand in for Torn's own.</p>
+  <label for="sit">Situation</label>
+  <select id="sit"></select>
+  <div class="wide size" role="group" aria-label="Screen size"><button id="sz-phone" aria-pressed="true">Phone</button><button id="sz-fold" aria-pressed="false">Open Fold</button></div>
+  <button id="kitlink">Buttons and messages</button>
+</aside>
+<div class="app" id="app">
+  <div class="body" id="body"><main id="main" tabindex="-1"></main><nav id="nav" aria-label="Main"></nav></div>
+  <div id="heads" role="status"></div><div id="snack" role="status"></div><div id="over"></div>
+</div>
+<script src="app.js"></script>
+</body></html>
