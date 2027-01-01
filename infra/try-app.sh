@@ -16,6 +16,10 @@ tap() { for _ in $(seq 12); do at=$(spot "$1"); [ -n "$at" ] && { adb shell inpu
 see() { for _ in $(seq 20); do dump | grep -qF "$1" && { echo "ok: saw $1"; return; }; sleep 1; done; fail "never saw: $1"; }
 
 adb shell settings put global hide_error_dialogs 1 # another app freezing on the emulator must not cover ours; a freeze of Wingman is caught at the end
+# The emulator sometimes boots without internet: switch its networks off and on until it has one (grep -c reads to the end; -q would break the pipe).
+online() { adb shell dumpsys connectivity | grep -cE '^Active default network: [0-9]' >/dev/null; }
+for n in $(seq 40); do online && break; [ $((n % 8)) = 0 ] && { echo "no internet yet, switching it off and on"; adb shell "svc wifi disable; svc data disable"; sleep 2; adb shell "svc wifi enable; svc data enable"; }; sleep 2; done
+online || { echo "the emulator has no internet: nothing was tested"; exit 1; }
 adb install -r "$apk" >/dev/null || { echo "install failed"; exit 1; }
 adb shell am start -W -n com.wingman.app/.TornActivity >/dev/null
 see "Help shape the new look?"; tap No
