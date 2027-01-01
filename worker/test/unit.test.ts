@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, createVerify } from 'node:crypto';
 import { signJwt } from '../src/jwt.ts';
 import { layoutKey, shotKey } from '../src/layout.ts';
-import { TornError, isKeyProblem, isTransient } from '../src/torn.ts';
+import { TornError, isKeyProblem, isTransient } from '../../backend/src/torn.ts';
 
 test('service-account JWT is RS256-signed with the right claims', async () => {
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -18,6 +18,7 @@ test('service-account JWT is RS256-signed with the right claims', async () => {
 
 test('Torn error 18 is a key problem and 24 is transient', () => {
   assert.equal(isKeyProblem(new TornError(18, 'paused')), true);
+  assert.equal(isKeyProblem(new TornError(16, 'access level too low')), true);
   assert.equal(isKeyProblem(new TornError(2, 'bad key')), true);
   assert.equal(isTransient(new TornError(24, 'unavailable')), true);
   assert.equal(isTransient(new TornError(18, 'paused')), false);

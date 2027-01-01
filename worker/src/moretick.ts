@@ -1,7 +1,7 @@
-import { get, isTransient } from './torn.ts';
-import { parseCalendar, parseEvents, wasAttacked, parseEducation, parseRefills, parseCasino, secsToReset, trainsFor, parseWar, nextNetWorth, topBounty, parseHeld, parsePrices, dips, portfolioValue, type War } from './more.ts';
+import { get, isTransient } from '../../backend/src/torn.ts';
+import { parseCalendar, parseEvents, wasAttacked, parseEducation, parseRefills, parseCasino, secsToReset, trainsFor, parseWar, nextNetWorth, topBounty, parseHeld, parsePrices, dips, portfolioValue, type War } from '../../backend/src/more.ts';
 import { sharedCalendar, sharedBounties, sharedGyms, sharedStocks, getStockHist } from './shared.ts';
-import type { Evt } from './events.ts';
+import type { Evt } from '../../backend/src/events.ts';
 
 // The newer tiles: events, education, refills, casino, trains, ranked war, net worth, bounties, stocks.
 // Each piece refreshes on its own schedule and, if Torn refuses it for this key, is left alone for an hour.

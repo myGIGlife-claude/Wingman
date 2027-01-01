@@ -1,23 +1,24 @@
-import { computePlan, learnFlight, DESTS } from './plan.ts';
-import { fetchChainReport, fetchLastChain, fetchAttacks, isTransient, fetchAwards, fetchChain, fetchUser, fetchOC, fetchTargets, fetchProfile, fetchBattleStats, fetchDrugStats, addictionFrom, addictionIcon, rehabCount, fetchIcons, drugCounts, isKeyProblem, isRateLimit } from './torn.ts';
-import { compact, pickTargets, type TargetsView } from './targets.ts';
-import { fetchFFTargets, FFError } from './ff.ts';
-import { findStock } from './yata.ts';
-import { widgetModel, type Widget } from './model.ts';
-import { diffEvents, statusEvents, abroadLongEvents, awardEvents, chainEvents, npcEvents, LOW_CD_SECS, type Evt, type Flags } from './events.ts';
-import { alertOn } from './settings.ts';
+import { computePlan, learnFlight, DESTS } from '../../backend/src/plan.ts';
+import { fetchChainReport, fetchLastChain, fetchAttacks, isTransient, fetchAwards, fetchChain, fetchUser, fetchOC, fetchTargets, fetchProfile, fetchBattleStats, fetchDrugStats, addictionFrom, addictionIcon, rehabCount, fetchIcons, drugCounts, isKeyProblem, isRateLimit } from '../../backend/src/torn.ts';
+import { compact, targetsView } from '../../backend/src/targets.ts';
+import { fetchFFTargets, FFError } from '../../backend/src/ff.ts';
+import { findStock } from '../../backend/src/yata.ts';
+import { widgetModel, type Widget } from '../../backend/src/model.ts';
+import { diffEvents, statusEvents, abroadLongEvents, awardEvents, chainEvents, npcEvents, LOW_CD_SECS, type Evt, type Flags } from '../../backend/src/events.ts';
+import { alertOn } from '../../backend/src/settings.ts';
 import { getSettings, getState, saveState } from './store.ts';
 import { sharedYata, sharedHist, seedHistFrom, sharedLoot } from './shared.ts';
 import { push } from './fcm.ts';
-import { nextBought, pruneSent, sameState, slimForPush } from './logic.ts';
-import { estimate } from './restock.ts';
-import { myScore, observedFF, rowFor } from './ffestimate.ts';
-import { chainHits } from './chainstats.ts';
-import { runProbe, runProbe2 } from './diag.ts';
+import { nextBought, pruneSent, sameState, slimForPush } from '../../backend/src/logic.ts';
+import { estimate } from '../../backend/src/restock.ts';
+import { myScore, observedFF } from '../../backend/src/ffestimate.ts';
+import { chainHits } from '../../backend/src/chainstats.ts';
 import { refreshMore } from './moretick.ts';
-import { rankInReport } from './chainrank.ts';
+import { rankInReport } from '../../backend/src/chainrank.ts';
 
 const SENT_TTL = 3 * 86400;
+const RETRY_SECS = 600; // an alert that could not be delivered is tried again this long
+const RECHECKED = new Set(['chain_expiring', 'npc_soon', 'leave_soon']); // about the minutes left: made anew each tick while still true, so an old one is never resent
 
 // Who a tick or request is for: the player's id, their Torn key and optional FF Scouter key.
 export interface Ctx { uid: string; key: string; ffKey: string }
@@ -60,15 +61,6 @@ async function refreshFF(key: string, ffKey: string, cfg: any, st: any, t: numbe
   }
 }
 
-export function targetsView(cfg: any, st: any, level: number, now: number, ffKey: string): TargetsView | undefined {
-  const o = { myLevel: level, maxAbove: cfg.targetMaxLevelAbove, minOfflineSecs: cfg.targetMinOfflineMin * 60, now, limit: 40 };
-  if (cfg.ffEnabled && ffKey && st.ff) return { ...pickTargets(st.ff.list, { ...o, useFF: true }), source: 'ff', ...(st.ff.error ? { error: st.ff.error } : {}) }; // Firestore rejects undefined fields
-  if (cfg.ffEnabled && !ffKey) return { matches: [], total: 0, source: 'ff', error: 'FF Scouter key is not set up on the server' };
-  // Without FF Scouter, rows get the fair fight you last got against that player and a floor for their stats (see ffestimate.ts).
-  const mine: number | null = st.ffSeen?.mine ?? null;
-  return st.targets ? { ...pickTargets(st.targets.list.map((x: any) => ({ ...x, ...rowFor(st.ffSeen?.byId?.[x.id], mine) })), o), source: 'list' } : undefined;
-}
-
 // Build the plan from live data. Shared by /tick and /state.
 export function plan(user: any, oc: any, cfg: any, st: any, t: number) {
   const first = computePlan({ user, oc, cfg, t, learned: st.learned });
@@ -101,32 +93,28 @@ async function tickInner({ uid, key, ffKey }: Ctx, timed: <T>(name: string, p: P
     if (isKeyProblem(e)) {
       const k = `key:${Math.floor(wall / 86400)}`;
       if (!st.sent?.[k]) {
-        await push(uid, st.model as Widget | undefined, [{ text: 'Torn API key problem — check settings', url: null }]).catch(() => {});
-        await saveState(uid, { ...st, sent: { ...st.sent, [k]: wall } });
+        const r = await push(uid, st.model as Widget | undefined, [{ text: 'Torn API key problem — check settings', url: null }]).catch(() => null);
+        if (r && !r.unsent.length) await saveState(uid, { ...st, sent: { ...st.sent, [k]: wall } }); // not delivered: warn again next time
       }
       return { ok: false, note: 'key problem' };
     }
     throw e;
   }
   const t: number = user.timestamp ?? wall; // server time corrects clock offset
-  if (uid === 'owner' && !st.probeAt) { st.probeAt = t; await runProbe(key).catch(() => {}); }
-  if (uid === 'owner' && !st.probe2At) { st.probe2At = t; await runProbe2(key).catch(() => {}); } // once: logs the shape of new Torn replies for the developer
 
   // Stock reports and restock history are shared by all players and fetched once a minute for the whole server.
   st.yata = await timed('yata', sharedYata(t));
   const hist = await timed('hist', sharedHist());
   const npc = await timed('loot', sharedLoot(t));
-  // The newer tiles run alongside the targets, FF Scouter and chain calls below; they only touch st.more.
+  // The newer tiles run alongside the targets and chain calls below; they only touch st.more.
   const morePromise = timed('more', refreshMore(key, st, t, user, typeof user.energy?.current === 'number' ? user.energy.current : null)).catch(() => ({ more: {}, events: [] as Evt[] }));
 
   // In-game Targets list, refreshed every 2 minutes (1 to 6 API calls).
   if (!st.targets || t - st.targets.at >= 120) {
     try { st.targets = { at: t, list: compact(await timed('targets', fetchTargets(key))) }; } catch { /* keep the cached list */ }
   }
-  await timed('ff', refreshFF(key, ffKey, cfg, st, t));
   const addictionBefore = st.extra?.addiction;
   await timed('extra', refreshExtra(key, st, t, Number(user.player_id)));
-  const tg = targetsView(cfg, st, user.level ?? 0, t, ffKey);
 
   let p = plan(user, oc, cfg, st, t);
 
@@ -156,7 +144,7 @@ async function tickInner({ uid, key, ffKey }: Ctx, timed: <T>(name: string, p: P
   // Addiction watcher: a more negative penalty than before means your addiction went up.
   const nowAddiction = st.extra?.addiction;
   const addictionEvents: Evt[] = typeof addictionBefore === 'number' && typeof nowAddiction === 'number' && nowAddiction < addictionBefore
-    ? [{ key: `addiction:${nowAddiction}`, type: 'addiction_up', text: `Addiction rose to ${nowAddiction}%${st.extra.addictionLabel ? ` (${st.extra.addictionLabel})` : ''}`, url: null }] : [];
+    ? [{ key: `addiction:${nowAddiction}:${st.extra.at}`, type: 'addiction_up', text: `Addiction rose to ${nowAddiction}%${st.extra.addictionLabel ? ` (${st.extra.addictionLabel})` : ''}`, url: null }] : [];
   // Optional alerts that cost extra Torn calls are only fetched when the player has switched them on.
   const awardBefore = st.awards;
   if (!alertOn(cfg, 'award_earned')) delete st.awards; // counts go stale while the alert is off
@@ -191,19 +179,21 @@ async function tickInner({ uid, key, ffKey }: Ctx, timed: <T>(name: string, p: P
   // The newer tiles (events, education, refills, casino, trains, war, net worth, bounties, stocks).
   const moreRes = await morePromise;
   st.moreView = moreRes.more; // what /state serves between ticks
-  const events: Evt[] = [...diffEvents(prev, p, cfg, bought), ...statusEvents(st.flags, flags, t), ...addictionEvents, ...abroadLongEvents(p, st.arrival, t), ...awardEvents(awardBefore, st.awards ?? { medals: null, honors: null }), ...chainEvents(chain, t), ...npcEvents(st.npcState, npc, t), ...moreRes.events].filter(e => alertOn(cfg, e.type) && !sent[e.key]);
+  // Last: its up to 39 profile lookups may only use what is left of this run's outside calls (SUBREQ_SOFT), or the chain and addiction reads get refused.
+  await timed('ff', refreshFF(key, ffKey, cfg, st, t));
+  const tg = targetsView(cfg, st, user.level ?? 0, t, ffKey);
+  const fresh: Evt[] = [...diffEvents(prev, p, cfg, bought), ...statusEvents(st.flags, flags, t), ...addictionEvents, ...abroadLongEvents(p, st.arrival, t), ...awardEvents(awardBefore, st.awards ?? { medals: null, honors: null }), ...chainEvents(chain, t), ...npcEvents(st.npcState, npc, t), ...moreRes.events];
+  const retry: Evt[] = (st.unsent ?? []).filter((e: Evt) => wall - (e.at ?? 0) < RETRY_SECS && !fresh.some(f => f.key === e.key));
+  const events = [...retry, ...fresh].filter(e => alertOn(cfg, e.type) && !sent[e.key]);
 
   const model = widgetModel(p, cfg, bought, user, rs, p.phase === 'traveling' ? (p.outbound ? 'Torn' : st.lastPlace ?? null) : null, tg, { ...st.extra, chain: st.chain ? { ...st.chain, last: st.chainRep?.id ? st.chainRep : null } : null, npc, more: moreRes.more });
   const changed = JSON.stringify({ ...model, updatedAt: 0 }) !== JSON.stringify({ ...st.model, updatedAt: 0 });
+  let unsent: Evt[] = [], modelSent = true;
   if (changed || events.length) {
-    try { await timed('push', push(uid, slimForPush(model), events)); } catch (e) {
-      // Keep the old phase/model so the same events and widget update are tried again next tick.
-      console.error('push failed', e);
-      await saveState(uid, { ...st, learned: st.learned });
-      return { ok: false, phase: p.phase, note: 'push failed' };
-    }
+    try { const r = await timed('push', push(uid, slimForPush(model), events)); unsent = r.unsent; modelSent = r.model; }
+    catch (e) { console.error('push failed', e); unsent = events; modelSent = false; }
   }
-  for (const e of events) sent[e.key] = wall;
+  for (const e of events) if (!unsent.includes(e)) sent[e.key] = wall;
 
   // A BOUGHT tap that landed while this tick ran must not be overwritten.
   if (bought === !!st.bought) bought = !!(await getState(uid)).bought;
@@ -212,11 +202,13 @@ async function tickInner({ uid, key, ffKey }: Ctx, timed: <T>(name: string, p: P
     ...st, phase: p.phase, nextId: p.next?.id ?? null, stockQty: p.stock ? p.stock.qty : null, ocNow: p.ocNow,
     arrival: p.phase === 'traveling' ? p.landAt : st.arrival ?? null,
     homeAt: prev.phase === 'traveling' && p.phase === 'home' ? st.arrival : st.homeAt ?? null,
-    landedCash: landedCash ?? null, bought, sent, model, flags, npcState: npc?.state ?? st.npcState ?? null, lastPlace: p.phase === 'abroad' ? p.here.name : st.lastPlace ?? null
+    landedCash: landedCash ?? null, bought, sent, flags,
+    model: modelSent ? model : st.model, // the old one stays, so the next tick sees a change and sends the widget again
+    unsent: unsent.filter(e => !RECHECKED.has(e.type)).map(e => ({ ...e, at: e.at ?? wall })), npcState: npc?.state ?? st.npcState ?? null, lastPlace: p.phase === 'abroad' ? p.here.name : st.lastPlace ?? null
   };
   delete (next as any).snapshot; delete (next as any).yata; // old versions stored the raw Torn profile here; nothing reads it
   if (!sameState(next, stored)) await saveState(uid, next); // skip rewriting identical state
-  return { ok: true, phase: p.phase };
+  return modelSent && !unsent.length ? { ok: true, phase: p.phase } : { ok: false, phase: p.phase, note: 'push failed' };
 }
 
 // Fresh widget model without side effects (GET /state).

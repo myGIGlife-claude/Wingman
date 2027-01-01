@@ -1,12 +1,12 @@
-// D1 version of backend/src/shared.ts: same exports. Data that is the same for every player is fetched once and kept in
-// the `shared` table, with a per-isolate memory copy. Unlike the Cloud Run version there is no background refresh: a
+// Data that is the same for every player is fetched once and kept in
+// the `shared` table, with a per-isolate memory copy. There is no background refresh: a
 // Worker may not finish work for one request inside another, so a stale value is refreshed inline (the cron warms
 // everything first, so player ticks normally only read).
 import { env } from 'cloudflare:workers';
 import { fetchYata, type YataSnapshot } from '../../backend/src/yata.ts';
 import { observe, type Hist } from '../../backend/src/restock.ts';
 import { fetchLoot, type LootFact } from '../../backend/src/loot.ts';
-import { get } from './torn.ts';
+import { get } from '../../backend/src/torn.ts';
 import { parsePrices } from '../../backend/src/more.ts';
 
 const API = 'https://api.torn.com';

@@ -290,7 +290,7 @@ class WingmanWidget : AppWidgetProvider() {
                         Cell("LEAVE BY", lb.takeIf { it > 0 }, if (late) "stop" else "yellow", sub = if (lb > 0) Tiles.clock(lb) else ""), if ("oc" in ids) ocCell(f, now) else null), now))
                     add(stockCard(c, f, now))
                     val main = wbtn(c, m.label, if (m.label.startsWith("BUY")) "cart" else "fly", m.style,
-                        if (m.url != null) Notifier.openIntent(c, m.url, 3) else broadcast(c, ActionReceiver.ACTION_REFRESH, 0))
+                        if (m.url != null) Notifier.openIntent(c, m.url) else broadcast(c, ActionReceiver.ACTION_REFRESH, 0))
                     val items = mutableListOf(main)
                     if (m.showBought) items.add(RemoteViews(c.packageName, R.layout.s_wbtn_s).also {
                         it.setTextViewText(R.id.w_label, "BOUGHT"); it.setImageViewResource(R.id.w_icon, icon("check", "go")); it.setOnClickPendingIntent(R.id.wb, broadcast(c, ActionReceiver.ACTION_BOUGHT, 1)) })
@@ -329,7 +329,7 @@ class WingmanWidget : AppWidgetProvider() {
             val a = Cell("ROUND TRIP", null, "amber", Tiles.dur(fly * 2), "to $dest and back")
             val b = when { slack == null -> Cell("FLY WINDOW", null, "go", "OPEN", "no OC clock"); slack > 0 -> Cell("FLY LOCKS IN", ok, color, sub = "trip + ${f.optLong("flyBufferSecs") / 60}m buffer"); else -> Cell("FLY", null, "stop", "LOCKED", "stay in Torn") }
             add(panel(c, Panel("NEXT TRIP · ${dest.uppercase()}", null, color, a, b), now))
-            val tap = Notifier.openIntent(c, "https://www.torn.com/page.php?sid=travel", 30, if (ok > 0) ok else 0)
+            val tap = Notifier.openIntent(c, "https://www.torn.com/page.php?sid=travel", if (ok > 0) ok else 0)
             add(row(c, 8, listOf(wbtn(c, if (locked) "FLY LOCKED" else "FLY TO ${dest.uppercase()}", if (locked) "lock" else "fly", if (locked) "ghost" else "amber", tap), refresh)))
         }
 
@@ -417,7 +417,7 @@ class WingmanWidget : AppWidgetProvider() {
             if (item.isEmpty()) { text("WINGMAN", "TAP", "to choose what this widget shows", AMBER, pick); return v }
             if (f == null) { text(item.uppercase(), "…", "waiting for data. Tap to refresh.", DIM, refresh); return v }
             // Tapping opens the Torn page for what is shown (refreshing happens on its own schedule).
-            val open = singlePath(item, f)?.let { Notifier.openIntent(c, "https://www.torn.com$it", 900 + wid, 0) } ?: refresh
+            val open = singlePath(item, f)?.let { Notifier.openIntent(c, "https://www.torn.com$it") } ?: refresh
             // Shortcut buttons: the whole widget is the button.
             val custom = try { org.json.JSONArray(Prefs.get(c, "custom")) } catch (e: Exception) { org.json.JSONArray() }
             val shortcut: Triple<String, String, String>? = when (item) {   // label, icon, path
@@ -435,7 +435,7 @@ class WingmanWidget : AppWidgetProvider() {
                 v.setTextViewText(R.id.ss_label, if (locked) "FLY LOCKED" else shortcut.first); v.setTextColor(R.id.ss_label, if (locked) DIM else Color_INK)
                 v.setTextViewTextSize(R.id.ss_label, android.util.TypedValue.COMPLEX_UNIT_SP, 15f)
                 v.setTextViewText(R.id.ss_sub, if (locked) "too close to your OC" else "")
-                v.setOnClickPendingIntent(R.id.ss_root, Notifier.openIntent(c, "https://www.torn.com${shortcut.third}", 900 + wid, if (item == "fly") f.optLong("flyOkUntil", 0) else 0))
+                v.setOnClickPendingIntent(R.id.ss_root, Notifier.openIntent(c, "https://www.torn.com${shortcut.third}", if (item == "fly") f.optLong("flyOkUntil", 0) else 0))
                 return v
             }
             // Bars: big number with a bar underneath.
@@ -506,8 +506,8 @@ class WingmanWidget : AppWidgetProvider() {
         private fun buttonViews(c: Context, f: JSONObject, now: Long, ids: List<String>, vertical: Boolean): List<RemoteViews> {
             val custom = try { org.json.JSONArray(Prefs.get(c, "custom")) } catch (e: Exception) { org.json.JSONArray() }
             val lay = if (vertical) R.layout.s_qbtn_v else R.layout.s_qbtn
-            return ids.mapIndexedNotNull { i, id ->
-                val tap = { path: String, before: Long -> Notifier.openIntent(c, "https://www.torn.com$path", 70 + i, before) }
+            return ids.mapNotNull { id ->
+                val tap = { path: String, before: Long -> Notifier.openIntent(c, "https://www.torn.com$path", before) }
                 when (id) {
                     "fly" -> qbtn(c, "FLY", "fly", Tiles.flyBlocked(f, now), tap("/page.php?sid=travel", f.optLong("flyOkUntil", 0)), lay)
                     "gym" -> qbtn(c, "GYM", "zap", false, tap("/gym.php", 0), lay); "crimes" -> qbtn(c, "CRIMES", "target", false, tap("/page.php?sid=crimes", 0), lay)
@@ -563,10 +563,10 @@ class WingmanWidget : AppWidgetProvider() {
 
         private fun quickButtons(c: Context, f: JSONObject, now: Long, refresh: RemoteViews, add: (RemoteViews?) -> Unit) {
             val on = Prefs.get(c, "buttons").ifEmpty { Tiles.DEFAULT_BUTTONS }.split(',')
-            val qs = Tiles.BUTTONS.filter { it.id in on }.mapIndexed { i, b ->
+            val qs = Tiles.BUTTONS.filter { it.id in on }.map { b ->
                 val locked = b.id == "fly" && Tiles.flyBlocked(f, now)
                 val before = if (b.id == "fly") f.optLong("flyOkUntil", 0) else 0
-                qbtn(c, b.label, when (b.id) { "fly" -> "fly"; "gym" -> "zap"; "crimes" -> "target"; else -> "box" }, locked, Notifier.openIntent(c, b.url, 20 + i, before))
+                qbtn(c, b.label, when (b.id) { "fly" -> "fly"; "gym" -> "zap"; "crimes" -> "target"; else -> "box" }, locked, Notifier.openIntent(c, b.url, before))
             }
             add(row(c, 8, if (qs.isNotEmpty()) qs + refresh else listOf(refresh)))
         }

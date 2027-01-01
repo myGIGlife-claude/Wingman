@@ -97,13 +97,20 @@ class AccountActivity : Activity() {
                 }
                 button("Delete my account", false) {
                     AlertDialog.Builder(this).setTitle("Delete account?").setMessage("This removes your key, settings and devices from the server.")
-                        .setPositiveButton("Delete") { _, _ -> bg { val (c2, t2) = Api.send(this, "DELETE", "/account"); if (c2 == 200) { Prefs.put(this, "secret", ""); TornKey.save(this, ""); TornKey.save(this, "", TornKey.FF); ui { draw() } } else say(errorOf(c2, t2), STOP) } }
+                        .setPositiveButton("Delete") { _, _ -> bg { val (c2, t2) = Api.send(this, "DELETE", "/account"); if (c2 == 200) { signOut(); ui { draw() } } else say(errorOf(c2, t2), STOP) } }
                         .setNegativeButton("Cancel", null).show()
                 }
             }
             Ui.linkLabels(col)
-            button("Sign out of this phone", false) { Prefs.put(this, "secret", ""); TornKey.save(this, ""); TornKey.save(this, "", TornKey.FF); draw() }
+            button("Sign out of this phone", false) { signOut(); draw() }
         }
+    }
+
+    // Nothing of the account stays on this phone. Without its address the server drops the phone at the next push.
+    private fun signOut() {
+        for (k in listOf("secret", "token", "model", "model_at", "targets", "targets_hash")) Prefs.put(this, k, "")
+        TornKey.save(this, ""); TornKey.save(this, "", TornKey.FF)
+        FirebaseMessaging.getInstance().deleteToken(); WingmanWidget.updateAll(this)
     }
 
     private fun errorOf(code: Int, body: String) = if (code == 0) "No connection to the server." else try { JSONObject(body).optString("error", "Error $code") } catch (e: Exception) { "Error $code" }
