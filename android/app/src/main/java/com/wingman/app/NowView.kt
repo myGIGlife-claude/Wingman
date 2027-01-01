@@ -104,19 +104,19 @@ class NowView(c: Context, private val act: Act) : ScrollView(c) {
     private fun heading(t: String) = text(t, 22f, CREAM, boardBold).apply { setPadding(dp(20), dp(24), dp(20), dp(8)); if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true }
 
     private fun field(m: Move, signedIn: Boolean, wide: Boolean): View {
-        val top = col(text("Your next move", 15f, DARK, semi), text(m.title, if (wide) 50f else 40f, DARK, boardBold).apply { setPadding(0, dp(12), 0, 0); if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true })
-        if (m.label.isNotEmpty()) top.addView(text(m.label, 16f, DARK, semi).apply { setPadding(0, dp(14), 0, 0) })
-        flaps = Flaps(context, m, board, if (wide) 88 else 78)
-        top.addView(flaps, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(if (m.label.isEmpty()) 14 else 8) })
+        val top = col(text("Your next move", if (wide) 15f else 14f, DARK, semi), text(m.title, if (wide) 50f else 30f, DARK, boardBold).apply { setPadding(0, dp(if (wide) 12 else 2), 0, 0); if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true })
+        if (m.label.isNotEmpty()) top.addView(text(m.label, if (wide) 16f else 15f, DARK, semi).apply { setPadding(0, dp(if (wide) 14 else 6), 0, 0) })
+        flaps = Flaps(context, m, board, if (wide) 88 else 50)
+        top.addView(flaps, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(if (!wide) 4 else if (m.label.isEmpty()) 14 else 8) })
         val low = col()
-        if (m.why.isNotEmpty()) low.addView(text(m.why, 16f, DARK, semi).apply { setLineSpacing(0f, 1.15f) })
-        low.addView(button(m.button, DARK, CREAM, if (m.url.isEmpty()) 0 else m.icon) { if (!signedIn) act.setUp() else if (m.url.isEmpty()) act.retry() else act.open(m.url) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+        if (m.why.isNotEmpty()) low.addView(text(m.why, if (wide) 16f else 15f, DARK, semi).apply { setLineSpacing(0f, if (wide) 1.15f else 1.05f) })
+        low.addView(button(m.button, DARK, CREAM, if (m.url.isEmpty()) 0 else m.icon) { if (!signedIn) act.setUp() else if (m.url.isEmpty()) act.retry() else act.open(m.url) }.apply { if (!wide) minHeight = dp(48) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(if (wide) 16 else 10) })
         if (m.askBought) low.addView(button("I bought it", Color.TRANSPARENT, DARK, line = DARK) { act.bought() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         return LinearLayout(context).apply {
-            setBackgroundColor(m.color); setPadding(dp(if (wide) 26 else 20), dp(20), dp(if (wide) 26 else 20), dp(20))
+            setBackgroundColor(m.color); setPadding(dp(if (wide) 26 else 20), dp(if (wide) 20 else 12), dp(if (wide) 26 else 20), dp(if (wide) 20 else 14))
             orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             if (wide) { gravity = Gravity.BOTTOM; addView(top, LinearLayout.LayoutParams(0, -2, 1.3f)); addView(low, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(24) }) }
-            else { addView(top, -1, -2); addView(low, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) }) }
+            else { addView(top, -1, -2); addView(low, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }) }
         }
     }
 
