@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Targets
 // @namespace    ocrp.torn
-// @version      1.3.1
+// @version      1.3.2
 // @description  Torn PDA: fair fight numbers next to player names, a bounty finder with a watch list for people leaving hospital, and hospital countdowns, sorting and filters on the war page. Never attacks for you.
 // @match        https://www.torn.com/*
 // @grant        none
@@ -590,6 +590,9 @@
 .wmtg-dialog>label{flex-direction:column;gap:4px}
 [data-wmtg-ff]::after{content:attr(data-wmtg-ff);margin-left:4px;padding:0 3px;font:bold 10px/13px Arial,sans-serif;color:#ede7d3;background:#2d2b22;border-radius:2px;white-space:nowrap}
 .honor-text-wrap[data-wmtg-ff]::after{position:absolute;right:0;bottom:0;z-index:5;margin:0;pointer-events:none}
+/* Narrow columns: a long name gets the dots, the number stays whole. */
+.bounties-list :is(.target,.listed) a[data-wmtg-ff]{display:inline-block;box-sizing:border-box;position:relative;max-width:100%;padding-right:46px;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+.bounties-list :is(.target,.listed) a[data-wmtg-ff]::after{position:absolute;right:0;top:50%;transform:translateY(-50%)}
 [data-wmtg-level=easy]:not([data-wmtg-ff]),[data-wmtg-level=easy]::after{color:#10240a;background:#8fd07c}
 [data-wmtg-level=fair]:not([data-wmtg-ff]),[data-wmtg-level=fair]::after{color:#2a1d00;background:#ffd166}
 [data-wmtg-level=hard]:not([data-wmtg-ff]),[data-wmtg-level=hard]::after{color:#2b1000;background:#ff9f5a}

@@ -1,10 +1,10 @@
-Last updated: 2027-01-01 18:00 UTC
+Last updated: 2027-01-01 19:10 UTC
 
 ## Goal
 Wingman (Torn OC run helper): Cloudflare Worker (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
 
 ## Current task
-v1.41 (code 70), branch `audit-fixes` (Jonathan: "fix all" 15 audit findings): undelivered alerts are kept and retried 10 min; FF Scouter lookups run last; sign-out removes the phone; deletion leaves nothing behind; every button has its own tap; key error 16 warns; old Cloud Run server removed; whole-Worker tests in CI; README rewritten; screenshots expire after 30 days (R2 rule). The server part needs `wrangler deploy` with Jonathan's OK.
+v1.41 (code 70), merged, not published yet: PR 18. The failing emulator check was the test, not the app: GitHub's emulator sometimes boots without internet (ERR_INTERNET_DISCONNECTED); the walk-through now switches its networks until it has one, and presses Try again. Also from his 18:40 UTC screenshots: bounties page in the normal font, fair fight numbers no longer cut off in narrow columns (Jonathan: "fix all" 15 audit findings): undelivered alerts are kept and retried 10 min; FF Scouter lookups run last; sign-out removes the phone; deletion leaves nothing behind; every button has its own tap; key error 16 warns; old Cloud Run server removed; whole-Worker tests in CI; README rewritten; Server deployed and the 30-day screenshot rule set 2027-01-01 18:38 UTC with Jonathan's OK; live ticks healthy after it.
 
 v1.26 (code 55) published 2027-01-01: Now screen, countdown strip, OC board only on Torn's home page inside the app.
 v1.27 (code 56) published 2027-01-01: Look 1.2.0 stretches Torn's fixed 386px pages to the open Fold's width (home, faction, missions, awards, education, casino, forums; crimes left out on purpose). Tested only on rebuilt layouts, not the real pages: after the update, look at his new fold screenshots (R2 `shots/`) and fix page by page. Still missing: screenshots of items, gym and city on the open Fold.
@@ -13,7 +13,7 @@ v1.38 (code 67), published as part of 1.39 (Jonathan asked): "How long you want 
 
 v1.39 (code 68), published 2027-01-01: the empty Wingman card in the recent apps came from the icon's starter screen (`MainActivity` closed with `finish()`), not only from the installer (1.37). Seen on the emulator with 1.36; `try-app.sh` now checks for it.
 
-v1.40 (code 69), branch `after-1.39`: from his 16:00 UTC screenshots. Open Fold: Wingman's line on the attack page stands below the title bar (it was squeezed into it), attack page 15% larger; the bar on Torn's pages abroad counts down the stay, or the OC when that is sooner (it showed 86 h to the OC). Closed phone: pages abroad no longer blue; flight time box, speech bubble, crime pages, Missions and Recruit Citizens in the flat look. Checked on redrawn saved pages; flight page and Forgery only roughly (no styles saved for them).
+v1.40 (code 69), published 2027-01-01: from his 16:00 UTC screenshots. Open Fold: Wingman's line on the attack page stands below the title bar (it was squeezed into it), attack page 15% larger; the bar on Torn's pages abroad counts down the stay, or the OC when that is sooner (it showed 86 h to the OC). Closed phone: pages abroad no longer blue; flight time box, speech bubble, crime pages, Missions and Recruit Citizens in the flat look. Checked on redrawn saved pages; flight page and Forgery only roughly (no styles saved for them).
 
 Next: gym and profile on the closed phone (need his screenshots), then the app's own screens in the approved look (targets, alerts, settings; source `design/preview/`), then script group 5 (item locker, race presets).
 
