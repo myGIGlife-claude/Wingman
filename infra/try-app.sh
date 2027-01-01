@@ -71,7 +71,8 @@ settings() { adb shell am start -W -n com.wingman.app/.MainActivity --activity-c
 settings; shot set-top; tap Alerts; see "Ready to fly"; shot set-alerts
 settings; tap Targets; see "FF Scouter key"; shot set-targets
 settings; tap Widget; tap "All-in-one widget layout"; see "Widget layout"; shot set-layout; adb shell input keyevent BACK; sleep 1
-tap "Dashboard widget builder"; see "Dashboard widget"; shot set-dash; row=$(spot Travel); for _ in 1 2 3; do adb shell input swipe 900 ${row#* } 100 ${row#* } 300; done; tap Shortcuts; see "Your own shortcuts"; shot set-shortcuts
+tap "Dashboard widget builder"; see "Dashboard widget"; shot set-dash; row=$(spot Travel); for _ in 1 2 3; do adb shell input swipe 900 ${row#* } 100 ${row#* } 300; done; tap "Shortcuts 4"; sleep 1; adb shell input swipe 300 1500 300 300; sleep 1; see "Your own shortcuts"; shot set-shortcuts
+adb shell am start -W -n com.wingman.app/.SingleActivity --ei appWidgetId 1 >/dev/null; see "What should this widget show?"; shot set-single
 adb shell am force-stop com.wingman.app; adb shell "run-as com.wingman.app rm shared_prefs/wingman.xml" # signed out: the sign-up form
 settings; tap "Account and Torn key"; see "Create account"; shot set-account
 adb logcat -d -b crash | grep -A12 "Process: com.wingman" && fail "the app crashed"
