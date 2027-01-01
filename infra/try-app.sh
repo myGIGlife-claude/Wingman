@@ -28,7 +28,7 @@ tap "Check for updates"; sleep 4; shot 5-checked
 tap "Torn Addiction Watch + Rehab Advisor"; see "Torn key for this script"; shot 6-details
 tap Close; adb shell input keyevent BACK; sleep 6; shot 7-torn
 adb forward tcp:9333 "localabstract:webview_devtools_remote_$(adb shell pidof com.wingman.app | tr -d '\r')" >/dev/null
-node infra/try-page.mjs || fail "page bridge"
+node infra/try-page.mjs $(adb shell wm size | grep -q 1812 && echo fold || echo phone) || fail "page bridge"
 adb shell am start -W -n com.wingman.app/.MainActivity >/dev/null; sleep 3; shot 8-main
 
 adb shell pm grant com.wingman.app android.permission.POST_NOTIFICATIONS
