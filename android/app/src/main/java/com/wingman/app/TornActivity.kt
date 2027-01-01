@@ -62,7 +62,7 @@ class TornActivity : Activity() {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         web = WebView(this).apply {
             setBackgroundColor(INK)
-            settings.apply { javaScriptEnabled = true; domStorageEnabled = true; allowFileAccess = false; allowContentAccess = false; textZoom = zoom(); setSupportMultipleWindows(true); javaScriptCanOpenWindowsAutomatically = true }
+            settings.apply { javaScriptEnabled = true; domStorageEnabled = true; allowFileAccess = false; allowContentAccess = false; textZoom = zoom(); useWideViewPort = false; setSupportMultipleWindows(true); javaScriptCanOpenWindowsAutomatically = true }
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true) // sign-in buttons run in a frame of their own
             webViewClient = Client(); webChromeClient = Chrome()
         }
@@ -73,6 +73,7 @@ class TornActivity : Activity() {
             addView(action("Try again") { web.reload() }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(16) })
         }
         page = FrameLayout(this).apply { addView(web, -1, -1); addView(offline, -1, -1); addView(bar, FrameLayout.LayoutParams(-1, dp(4))) }
+        web.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) fit() }
         now = NowView(this, moves).apply { visibility = View.GONE }
         page.addView(now, -1, -1)
         strip = Strip(this).apply { setOnClickListener { showNow(true) } }
@@ -235,6 +236,7 @@ class TornActivity : Activity() {
         switch("Hide Torn's chat", Prefs.get(this, "no_chat") == "1") { Prefs.put(this, "no_chat", if (it) "1" else ""); addScripts(); d.setOnDismissListener { web.reload() } }
         switch("Keep the screen on", Prefs.get(this, "screen_on") == "1") { Prefs.put(this, "screen_on", if (it) "1" else ""); keepOn() }
         switch("Open widgets and alerts in this app", Opener.here(this)) { Prefs.put(this, "open_in_pda", if (it) "" else "1") }
+        if (wide()) switch("Torn's full page on this wide screen", Prefs.get(this, "full_page") != "0") { Prefs.put(this, "full_page", if (it) "1" else "0"); fit(); web.reload() }
         switch("Save page layouts to improve the look", Prefs.get(this, "layouts") == "1") { Prefs.put(this, "layouts", if (it) "1" else "0"); addScripts() }
         switch("Developer mode: send a screenshot of every page", Prefs.get(this, "shots") == "1") { Prefs.put(this, "shots", if (it) "1" else ""); markShots() }
         grid(listOf("Wingman settings" to { startActivity(Intent(this, MainActivity::class.java)) }))
@@ -447,10 +449,19 @@ class TornActivity : Activity() {
         if (q == PICK) { picking?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r, i)); picking = null } else super.onActivityResult(q, r, i)
     }
 
+    // Torn has three page widths: phone, tablet (a narrow column up to 1000 wide) and the full page. On the open Fold this zooms out
+    // just enough that Torn picks the full page, which fills the screen. Torn PDA's "browser scale" does the same.
+    private fun fit() {
+        if (web.width == 0) return
+        val full = wide() && Prefs.get(this, "full_page") != "0" && web.width < FULL_PAGE * resources.displayMetrics.density
+        web.setInitialScale(if (full) (web.width * 100 / FULL_PAGE) else 0) // 0 = Android's own choice
+    }
+
     private fun zoom() = Prefs.get(this, "text_zoom").toIntOrNull() ?: 100
 
     companion object {
         private const val PICK = 1
+        private const val FULL_PAGE = 1010 // wide enough for Torn's full page, which starts above 1000
         private const val NOW = "now"
         private const val HOME = "https://www.torn.com/"
         private val TORN = setOf("https://www.torn.com")
