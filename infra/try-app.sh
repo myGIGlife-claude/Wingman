@@ -15,6 +15,7 @@ for n in re.findall(r"<node[^>]*>", sys.stdin.read()):
 tap() { for _ in $(seq 12); do at=$(spot "$1"); [ -n "$at" ] && { adb shell input tap $at; echo "ok: tapped $1"; return; }; adb shell input swipe 300 900 300 500; sleep 1; done; fail "no button: $1"; }
 see() { for _ in $(seq 20); do dump | grep -qF "$1" && { echo "ok: saw $1"; return; }; sleep 1; done; fail "never saw: $1"; }
 
+adb shell settings put global hide_error_dialogs 1 # another app freezing on the emulator must not cover ours; a freeze of Wingman is caught at the end
 adb install -r "$apk" >/dev/null || { echo "install failed"; exit 1; }
 adb shell am start -W -n com.wingman.app/.TornActivity >/dev/null
 see "Help shape the new look?"; tap No
@@ -56,4 +57,5 @@ tap "Open travel page"; see "Fly within"; sleep 5; shot now-strip
 tap "Fly within. Open the Now screen"; see "Your next move"
 tap Menu; see "Torn home"; tap "Wingman settings"; see "Read-only Torn helper"
 adb logcat -d -b crash | grep -A12 "Process: com.wingman" && fail "the app crashed"
+adb logcat -d -b events | grep -E "am_anr.*com\.wingman" && fail "the app froze"
 echo "$fails problem(s)"; exit $((fails > 0))

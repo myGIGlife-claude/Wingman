@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Health & Gym
 // @namespace    ocrp.torn
-// @version      1.3.0
+// @version      1.3.1
 // @description  Torn PDA: addiction, rehab cost, cooldowns and a hospital med plan on your items page, an education warning, and how much you can train each stat before you lose a specialist gym. Never uses items or trains for you.
 // @match        https://www.torn.com/item.php*
 // @match        https://www.torn.com/gym.php*
@@ -474,12 +474,17 @@
 .wmhg-od{margin-left:8px;padding:4px 10px;font:bold 12px/18px Arial,sans-serif;color:#17160f;background:#ffb627;border:0;border-radius:4px;cursor:pointer;vertical-align:middle}
 .wmhg label{flex-basis:100%;margin-top:8px}
 .wmhg a{color:#74c0fc}
-.wmhg-insure{width:min(620px,calc(100vw - 24px));max-height:calc(100vh - 48px);margin:auto;padding:16px;overflow:auto;border:1px solid #6d6750;border-left:4px solid #ffb627}
+.wmhg-insure{width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 48px);margin:auto;padding:20px 24px;overflow:auto;border:0;border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.6)}
 .wmhg-insure::backdrop{background:rgba(0,0,0,.65)}
-.wmhg-insure ul{display:grid;gap:12px}
-.wmhg-insure li{align-items:baseline;padding:12px;background:#211f17;border:1px solid #2d2b22;border-radius:4px;font-size:16px}
-.wmhg-insure li>b{font-size:18px;color:#ffb627}
+.wmhg-insure header b{font-size:20px;color:#ede7d3}
+.wmhg-insure li{align-items:baseline;padding:18px 0;font-size:17px}
+.wmhg-insure li>span{font-weight:bold}
+.wmhg-insure li>b{font-size:17px;color:#ffb627}
 .wmhg-insure li small,.wmhg-insure label>span{font-size:14px}
+.wmhg-insure label{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+.wmhg-insure select{width:96px!important;border-color:transparent!important}
+.wmhg-insure button{color:#ffb627;background:#2d2b22;border-radius:8px}
+.wmhg-insure .wmhg-copy{font-size:15px}
 .wmhg-copy{display:flex;flex-basis:100%;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
 .wmhg-copy button{flex:none;white-space:nowrap}
 .wmhg-copy code{font:bold 14px monospace;color:#ffb627;user-select:all;-webkit-user-select:all}
