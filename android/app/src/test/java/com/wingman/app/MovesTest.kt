@@ -78,5 +78,30 @@ class MovesTest {
         assertEquals(100000L - 18000 - 12600, lock(90000).getLong("flyOkUntil"))
         assertEquals(12600L, lock(90000).getLong("flyBufferSecs"))
         assertEquals(50000L, lock(50000).getLong("flyOkUntil")) // a stricter setting of the player's own stays
+        Model.staySecs = 1800
+        try { assertEquals(100000L - 18000 - 3600, lock(90000).getLong("flyOkUntil")) } finally { Model.staySecs = 3 * 3600L }
+    }
+
+    @Test fun abroadCountsTheStayUnlessTheOcComesFirst() {
+        val stay = 5 * 3600L; val landed = "landedAt" to now - 100; val end = now - 100 + stay
+        fun at(t: Long, vararg p: Pair<String, Any>) = Moves.now(abroad(landed, *p), t, stay)
+        val free = at(now); assertEquals(end, free.until); assertEquals("Time left in Japan", free.short)
+        val both = at(now, "leaveBy" to end + 50); assertEquals(end, both.until); assertTrue(both.why, both.why.contains("For your OC, leave by"))
+        val oc = at(now, "leaveBy" to end - 50); assertEquals(end - 50, oc.until); assertEquals("Fly home for your OC in", oc.short); assertTrue(oc.why, oc.why.contains("before your 5 hours"))
+        assertEquals(end, at(now, "bought" to true, "leaveBy" to end + 9000).until)
+        val up = at(end, "leaveBy" to end + 9000); assertEquals("Time to fly home", up.title); assertEquals(end + 9000, up.until)
+        assertEquals("GO", at(end).word); assertNull(at(end).until)
+        assertEquals("Fly home now", at(now, "leaveBy" to now + 600).title) // the OC warning beats the stay
+    }
+
+    @Test fun theLandingTimeIsKeptFromTheFlight() {
+        fun m(f: String) = """{"primary":{},"facts":{$f}}"""
+        fun landed(new: String, old: String) = Model.parse(Model.withLanding(m(new), old))!!.facts!!.optLong("landedAt")
+        val here = """"phase":"abroad","departedAt":1000,"flySecs":900"""
+        assertEquals(2000L, landed(here, m(""""phase":"traveling","outbound":true,"landAt":2000""")))
+        assertEquals(2000L, landed(here, m(""""phase":"abroad","landedAt":2000""")))
+        assertEquals(1900L, landed(here, "")); assertEquals(1900L, landed(here, m(""""phase":"home"""")))
+        assertEquals(1900L, landed(here, m(""""phase":"abroad","landedAt":500"""))) // from an older trip
+        assertEquals(0L, landed(""""phase":"abroad","departedAt":null""", "")); assertEquals(0L, landed(""""phase":"home"""", m(""""phase":"abroad","landedAt":2000""")))
     }
 }

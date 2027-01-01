@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const m = { exports: {} };
 new Function('module', readFileSync(new URL('./wingman.user.js', import.meta.url), 'utf8'))(m);
-const { tripCheck, flightTime, computePlan, DEFAULTS } = m.exports;
+const { tripCheck, stayWords, flightTime, computePlan, DEFAULTS } = m.exports;
 const H = 3600, M = 60;
 
 test('travel: 3 hours abroad and 30 minutes to spare must fit before the OC', () => {
@@ -13,6 +13,15 @@ test('travel: 3 hours abroad and 30 minutes to spare must fit before the OC', ()
   assert.equal(tripCheck(there, 0, need + 30 * M).state, 'tight');
   assert.equal(tripCheck(there, 0, need + 60 * M).state, 'ok');
   assert.equal(tripCheck(there, 0, need + 30 * M).back, need);
+});
+
+test('travel: the stay picked in the app moves the lock', () => {
+  const there = 2 * H;
+  for (const stay of [30 * M, 5 * H]) {
+    assert.equal(tripCheck(there, 0, there * 2 + stay + 30 * M - 1, stay).state, 'no');
+    assert.equal(tripCheck(there, 0, there * 2 + stay + 30 * M, stay).state, 'tight');
+  }
+  assert.deepEqual([30 * M, H, 90 * M, 5 * H].map(stayWords), ['30 minutes', '1 hour', '1 hour 30 minutes', '5 hours']);
 });
 
 test('travel: the flight time is read from Torn\'s own sentence', () => {

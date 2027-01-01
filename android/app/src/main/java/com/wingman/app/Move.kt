@@ -21,7 +21,7 @@ object Moves {
     private fun JSONObject.l(k: String): Long? = if (has(k) && !isNull(k)) getLong(k) else null
     private fun JSONObject.s(k: String): String? = if (has(k) && !isNull(k)) getString(k).ifEmpty { null } else null
 
-    fun now(f: JSONObject, now: Long): Move {
+    fun now(f: JSONObject, now: Long, stay: Long = Model.staySecs): Move {
         val oc = f.l("ocReadyAt"); val item = f.s("item"); val target = f.s("target") ?: "your destination"
         val ocLine = oc?.takeIf { it > now }?.let { "Your OC starts at ${Tiles.clock(it)}." }.orEmpty()
         val stock = f.optJSONObject("stock")
@@ -40,15 +40,22 @@ object Moves {
                 val home = Move("Fly home now", "Later than that and you miss your OC. $flight", "Fly home now", RED, "Leave within", by, button = "Open travel page", url = TRAVEL, icon = R.drawable.i_fly_ink)
                 if (by != null && now >= by) return home.copy(label = "", until = null, word = "NOW", why = "You may miss your OC. $flight")
                 if (by != null && by - now <= 600) return home
-                val label = if (by == null) "" else "Fly home within"
-                if (f.optBoolean("bought")) return Move("Fly home", and(flight, ocLine), if (by == null) "Fly home" else "Fly home within", label = label, until = by, word = if (by == null) "GO" else "", button = "Open travel page", url = TRAVEL, icon = R.drawable.i_fly_ink)
-                val m = Move("", shelf, if (by == null) "In $where" else "Fly home within", label = label, until = by, button = "Open the shop", url = SHOP, icon = R.drawable.i_cart_ink, askBought = true)
+                // Two clocks: the time the player wants to stay, and the last moment that still makes the OC. The one that ends first is shown.
+                val stayEnd = f.l("landedAt")?.let { it + stay }; val mine = stayEnd != null && (by == null || stayEnd < by); val bought = f.optBoolean("bought")
+                if (mine && now >= stayEnd!!) return Move("Time to fly home", and("Your time in $where is up (${Model.stayWords(stay)}).", flight, ocLine), if (by == null) "Your time in $where is up" else "Fly home for your OC in",
+                    label = if (by == null) "" else "To make your OC, fly home within", until = by, word = if (by == null) "GO" else "", button = "Open travel page", url = TRAVEL, icon = R.drawable.i_fly_ink, askBought = item != null && !bought)
+                val end = if (mine) stayEnd else by
+                val label = if (mine) "You can stay in $where for" else if (by == null) "" else "To make your OC, fly home within"
+                val short = if (mine) "Time left in $where" else if (by == null) "" else "Fly home for your OC in"
+                val ocCheck = if (by == null) "" else if (mine) "For your OC, leave by ${Tiles.clock(by)}." else if (stayEnd != null) "Your OC comes before your ${Model.stayWords(stay)} here would end." else ""
+                if (bought) return Move("Fly home", and(flight, ocCheck.ifEmpty { ocLine }), short.ifEmpty { "Fly home" }, label = label, until = end, word = if (end == null) "GO" else "", button = "Open travel page", url = TRAVEL, icon = R.drawable.i_fly_ink)
+                val m = Move("", and(shelf, ocCheck), short.ifEmpty { "In $where" }, label = label, until = end, button = "Open the shop", url = SHOP, icon = R.drawable.i_cart_ink, askBought = true)
                 return when {
-                    item == null -> m.copy(title = "You are in $where", why = and("No item picked for this trip.", flight), askBought = false)
-                    f.s("buyWhy") == "cash" && n == 0 -> m.copy(title = "Not enough cash for $item", why = shelf)
+                    item == null -> m.copy(title = "You are in $where", why = and("No item picked for this trip.", flight, ocCheck), askBought = false)
+                    f.s("buyWhy") == "cash" && n == 0 -> m.copy(title = "Not enough cash for $item", why = and(shelf, ocCheck))
                     stock != null && stock.optInt("qty") > 0 && n > 0 -> m.copy(title = "Buy $n $item", color = GO)
                     stock == null -> m.copy(title = "Check the shelf for $item")
-                    else -> m.copy(title = "Wait for $item", why = "Sold out. Wingman tells you when it is back.")
+                    else -> m.copy(title = "Wait for $item", why = and("Sold out. Wingman tells you when it is back.", ocCheck))
                 }
             }
             "hospital" -> return out("You are in hospital", f.l("hospitalUntil"), ocLine, "Out of hospital in", now, "Open medical items", ITEMS, R.drawable.i_box_ink)
@@ -67,7 +74,7 @@ object Moves {
         if (step != null) return Move(step.first, and(step.second, if (canFly && lock != null) "After that, $target still fits." else ocLine), step.first + if (oc == null) "" else if (canFly && lock != null) ", then fly within" else ", OC in",
             label = if (oc == null) "" else if (canFly && lock != null) "To still make a trip, leave within" else "Your OC starts in", until = if (oc == null) null else if (canFly) lock ?: oc else oc, word = if (oc == null) "GO" else "", button = step.third.second, url = step.third.first)
         if (next == "fly" && canFly) return Move("Fly to $target", and("${Tiles.dur(f.optLong("flySecs"))} each way.", ocLine), if (lock == null) "Fly to $target" else "Fly within", label = if (lock == null) "" else "The trip fits if you leave within", until = lock, word = if (lock == null) "GO" else "", button = "Open travel page", url = TRAVEL, icon = R.drawable.i_fly_ink)
-        if (oc != null && !canFly && item != null) return Move("Stay in Torn", "$target and back, with 3 hours there, no longer fits before your OC.", "OC starts in", SAND, "Your OC starts in", oc, button = "Open faction page", url = FACTION)
+        if (oc != null && !canFly && item != null) return Move("Stay in Torn", "$target and back, with ${Model.stayWords(stay)} there, no longer fits before your OC.", "OC starts in", SAND, "Your OC starts in", oc, button = "Open faction page", url = FACTION)
         val soon = later(f, now).firstOrNull()
         return Move("All caught up", and(if (item == null) "Pick an item to buy in Wingman settings to plan trips." else "", ocLine), soon?.title ?: "All caught up", SAND, soon?.let { "${it.title} in" }.orEmpty(), soon?.at, if (soon == null) "OK" else "", "Open Torn", SHOP)
     }

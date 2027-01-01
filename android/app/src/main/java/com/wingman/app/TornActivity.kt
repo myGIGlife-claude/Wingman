@@ -333,6 +333,7 @@ class TornActivity : Activity() {
         fun add(js: String) { handlers += WebViewCompat.addDocumentStartJavaScript(web, js, TORN) }
         fun asset(f: String) = assets.open("torn/$f").bufferedReader().use { it.readText() }
         add(asset("bridge.js"))
+        add("window.WingmanStay=${Model.staySecs};") // the Travel button's lock uses the same stay as the Now screen
         if (Prefs.get(this, TornKey.FF).isNotEmpty()) add("window.WingmanFF=true;") // tells the Targets script that an FF Scouter key is saved, not which
         if (Prefs.get(this, "layouts") == "1") add(asset("layout.js"))
         if (Prefs.get(this, "no_chat") == "1") add("(function(){if(window.top!==window)return;function f(){var s=document.createElement('style');s.textContent='#chatRoot{display:none!important}';document.documentElement.append(s)}if(document.documentElement)f();else document.addEventListener('DOMContentLoaded',f)})();")

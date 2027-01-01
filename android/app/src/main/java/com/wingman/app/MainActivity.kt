@@ -74,7 +74,7 @@ class MainActivity : Activity() {
     private lateinit var url: EditText; private lateinit var secret: EditText
     private lateinit var dest: Picker; private lateinit var item: Picker; private lateinit var method: Picker
     private lateinit var tgAbove: EditText; private lateinit var tgOff: EditText; private lateinit var tgFF: EditText; private lateinit var ffOn: Ui.Pill
-    private lateinit var shop: EditText; private lateinit var safety: EditText; private lateinit var cap: EditText; private lateinit var buf: EditText
+    private lateinit var shop: EditText; private lateinit var safety: EditText; private lateinit var cap: EditText; private lateinit var stay: Picker
     private lateinit var xanax: Ui.Pill; private lateinit var status: TextView
     private var connected = false
     private var wasSignedIn = false
@@ -162,7 +162,8 @@ class MainActivity : Activity() {
         dest = Picker(dests); method = Picker(methods); item = Picker(emptyList())
         dest.onPick = { bg { loadItems(dests[dest.index].first, ""); save() } }; item.onPick = { save() }
         tgAbove = field("0").apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED }; tgOff = field("60", true); tgFF = field("2.0").apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL }; ffOn = Ui.pill(this, false) { save() }
-        shop = field("3", true); safety = field("10", true); cap = field("29", true); buf = field("90", true)
+        shop = field("3", true); safety = field("10", true); cap = field("29", true)
+        stay = Picker((30L..300L step 30).map { "$it" to Model.stayWords(it * 60) }).apply { set((Model.staySecs / 1800 - 1).toInt()) }
         xanax = Ui.pill(this, true) { }
 
         val hasUrl = Prefs.get(this, "secret").isNotEmpty() // signed in (or the owner secret is set)
@@ -178,10 +179,11 @@ class MainActivity : Activity() {
         section(col, "TRIP", { "${dest.shown.ifEmpty { "—" }} · ${if (item.key.isEmpty()) "no item" else item.key} · ${method.shown.substringBefore(" (")}" }, false) {
             addView(label("Destination")); addView(dest); addView(label("Item to buy")); addView(item); addView(label("Flight type")); addView(method)
         }
-        section(col, "TIMING", { "shop ${shop.text}m · safety ${safety.text}m · carry ${cap.text} · lock ${buf.text}m" }, false) {
+        section(col, "TIMING", { "${stay.shown} abroad · shop ${shop.text}m · safety ${safety.text}m · carry ${cap.text}" }, false) {
+            addView(label("How long you want to stay abroad")); addView(stay)
+            addView(para("After you land, the yellow bar counts this time down. If your OC needs you home sooner, it counts down to that instead. Travel locks when the flights plus this stay leave less than 30 minutes before your OC.", 6))
             addView(label("Shopping minutes")); addView(shop); addView(label("Safety minutes")); addView(safety)
-            addView(label("Items you can carry")); addView(cap); addView(label("Fly lock buffer (minutes before OC)")); addView(buf)
-            addView(para("The Fly button locks when a round trip plus this buffer no longer fits before your OC.", 6))
+            addView(label("Items you can carry")); addView(cap);
             addView(LinearLayout(this@MainActivity).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(14), 0, 0)
                 addView(mono(TextView(this@MainActivity).apply { text = "Xanax step when the drug cooldown is up" }, 14f, paper), LinearLayout.LayoutParams(0, -2, 1f))
@@ -306,7 +308,7 @@ class MainActivity : Activity() {
             dest.set(dests.indexOfFirst { it.first == j.optString("dest") }.coerceAtLeast(0))
             method.set(methods.indexOfFirst { it.first == j.optString("method") }.coerceAtLeast(0))
             shop.setText(j.optInt("shopMin", 3).toString()); safety.setText(j.optInt("safetyMin", 10).toString())
-            cap.setText(j.optInt("capacity", 29).toString()); buf.setText(j.optInt("flyBufferMin", 90).toString()); tgAbove.setText(j.optInt("targetMaxLevelAbove", 0).toString()); tgOff.setText(j.optInt("targetMinOfflineMin", 60).toString()); tgFF.setText(j.optDouble("ffMaxFF", 2.0).toString()); ffOn.set(j.optBoolean("ffEnabled", false)); xanax.set(j.optBoolean("xanax", true))
+            cap.setText(j.optInt("capacity", 29).toString()); tgAbove.setText(j.optInt("targetMaxLevelAbove", 0).toString()); tgOff.setText(j.optInt("targetMinOfflineMin", 60).toString()); tgFF.setText(j.optDouble("ffMaxFF", 2.0).toString()); ffOn.set(j.optBoolean("ffEnabled", false)); xanax.set(j.optBoolean("xanax", true))
             if (al != null) alertDefs.forEach { d -> if (al.has(d.key)) alertState[d.key] = al.getBoolean(d.key) }
             document()
         }
@@ -368,11 +370,14 @@ class MainActivity : Activity() {
 
     private fun save(done: (Boolean) -> Unit = {}) = bg {
         val alerts = JSONObject().also { o -> alertDefs.forEach { d -> alertState[d.key]?.let { o.put(d.key, it) } } }
+        // The server's own lock counts shopping and safety minutes too, so it gets the rest: both then lock at the same minute.
+        val shopMin = shop.text.toString().toIntOrNull() ?: 3; val safeMin = safety.text.toString().toIntOrNull() ?: 10; val stayMin = stay.key.toLong()
         val j = JSONObject().put("dest", dests[dest.index].first).put("method", methods[method.index].first)
-            .put("item", item.key).put("shopMin", shop.text.toString().toIntOrNull() ?: 3)
-            .put("safetyMin", safety.text.toString().toIntOrNull() ?: 10).put("capacity", cap.text.toString().toIntOrNull() ?: 29).put("flyBufferMin", buf.text.toString().toIntOrNull() ?: 90).put("targetMaxLevelAbove", tgAbove.text.toString().toIntOrNull() ?: 0).put("targetMinOfflineMin", tgOff.text.toString().toIntOrNull() ?: 60).put("ffMaxFF", tgFF.text.toString().toDoubleOrNull() ?: 2.0).put("ffEnabled", ffOn.on)
+            .put("item", item.key).put("shopMin", shopMin)
+            .put("safetyMin", safeMin).put("capacity", cap.text.toString().toIntOrNull() ?: 29).put("flyBufferMin", (stayMin + Model.SPARE / 60 - shopMin - safeMin).coerceIn(0, 600)).put("targetMaxLevelAbove", tgAbove.text.toString().toIntOrNull() ?: 0).put("targetMinOfflineMin", tgOff.text.toString().toIntOrNull() ?: 60).put("ffMaxFF", tgFF.text.toString().toDoubleOrNull() ?: 2.0).put("ffEnabled", ffOn.on)
             .put("xanax", xanax.on).put("alerts", alerts).put("tz", java.util.TimeZone.getDefault().id)
         val ok = Api.call(this, "PUT", "/settings", j.toString()) != null
+        if (ok && stayMin * 60 != Model.staySecs) { Prefs.put(this, "stay_min", "$stayMin"); Model.staySecs = stayMin * 60; AddedScripts.changed(this) } // Torn's page loads again with the new lock
         say(if (ok) "Saved." else "Save failed.")
         done(ok)
         if (ok) Api.refresh(this)

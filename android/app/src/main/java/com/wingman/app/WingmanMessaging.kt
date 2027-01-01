@@ -7,7 +7,7 @@ class WingmanMessaging : FirebaseMessagingService() {
     override fun onMessageReceived(m: RemoteMessage) {
         m.data["model"]?.let { json ->
             val facts = Model.parse(json)?.facts ?: return@let
-            Prefs.put(this, "model", json); Prefs.put(this, "model_at", (System.currentTimeMillis() / 1000).toString())
+            Prefs.put(this, "model", Model.withLanding(json, Prefs.get(this, "model"))); Prefs.put(this, "model_at", (System.currentTimeMillis() / 1000).toString())
             WingmanWidget.updateAll(this)
             // The attack list is too big for a push, so a changed fingerprint means: fetch the full list.
             val h = facts.optString("targetsHash")

@@ -14,6 +14,7 @@ class App : Application() {
             Prefs.put(this, "crash", android.util.Log.getStackTraceString(e).take(1500))
             old?.uncaughtException(t, e)
         }
+        Prefs.get(this, "stay_min").toLongOrNull()?.let { Model.staySecs = it * 60 }
         Notifier.channels(this)
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "refresh", ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<RefreshWorker>(15, TimeUnit.MINUTES).build())
