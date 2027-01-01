@@ -225,12 +225,12 @@ private class Ticker(c: Context, sp: Float, color: Int, face: android.graphics.T
 // The slim bar above Torn's pages: the same move and time. A tap goes to the Now screen.
 class Strip(c: Context) : LinearLayout(c) {
     private val d = resources.displayMetrics.density
-    private val name = TextView(c).apply { textSize = 16f; typeface = resources.getFont(R.font.barlow_semibold); setTextColor(DARK); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
-    private val time = Ticker(c, 24f, DARK, resources.getFont(R.font.barlow_condensed_bold)); private var last: Move? = null
+    private val name = TextView(c).apply { textSize = 15f; typeface = resources.getFont(R.font.barlow_semibold); setTextColor(DARK); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+    private val time = Ticker(c, 19f, DARK, resources.getFont(R.font.barlow_condensed_bold)); private var last: Move? = null
     init {
-        gravity = Gravity.CENTER_VERTICAL; minimumHeight = (48 * d).toInt(); setPadding((16 * d).toInt(), 0, (12 * d).toInt(), 0); isFocusable = true; visibility = View.GONE
+        gravity = Gravity.CENTER_VERTICAL; minimumHeight = (32 * d).toInt(); setPadding((16 * d).toInt(), 0, (12 * d).toInt(), 0); isFocusable = true; visibility = View.GONE
         addView(name, LayoutParams(0, -2, 1f)); addView(time)
-        addView(ImageView(c).apply { setImageResource(R.drawable.t_next); imageTintList = ColorStateList.valueOf(DARK) }, LayoutParams((24 * d).toInt(), (24 * d).toInt()).apply { marginStart = (8 * d).toInt() })
+        addView(ImageView(c).apply { setImageResource(R.drawable.t_next); imageTintList = ColorStateList.valueOf(DARK) }, LayoutParams((20 * d).toInt(), (20 * d).toInt()).apply { marginStart = (8 * d).toInt() })
     }
     fun show(m: Move?) {
         visibility = if (m == null) View.GONE else View.VISIBLE

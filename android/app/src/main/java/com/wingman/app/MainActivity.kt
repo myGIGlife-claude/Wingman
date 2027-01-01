@@ -357,9 +357,11 @@ class MainActivity : Activity() {
         if (code != 200 || r == null) { runOnUiThread { ffMsg.setTextColor(Color.parseColor("#FF5F3C")); ffMsg.text = if (code == 0) "No connection to the server." else r?.optString("error") ?: "Could not check the key (error $code)." }; return@bg }
         val ok = r.optBoolean("ok"); var msg = r.optString("message")
         if (ok && typed.isNotEmpty()) {
+            TornKey.save(this, typed, TornKey.FF); AddedScripts.changed(this) // for the fair fight numbers on Torn's pages
             val (c2, b2) = Api.send(this, "PUT", "/account", JSONObject().put("ffKey", typed).toString())
             msg += if (c2 == 200) " Saved." else if (c2 == 400 && b2.contains("owner")) "" else " The key works but could not be saved (error $c2)."
         }
+        else if (ok && Prefs.get(this, TornKey.FF).isEmpty()) msg += " To see fair fight on Torn's pages, paste the key here once more and check it."
         val reason = r.optString("reason")
         runOnUiThread { ffMsg.setTextColor(if (ok) Color.parseColor("#B5E35C") else Color.parseColor("#FF5F3C")); ffMsg.text = msg; ffLink.visibility = if (!ok && (reason == "none" || reason == "unregistered")) View.VISIBLE else View.GONE }
     }

@@ -14,6 +14,7 @@ import javax.crypto.spec.GCMParameterSpec
 object TornKey {
     private const val ALIAS = "torn-key"
     private const val MODE = "AES/GCM/NoPadding"
+    const val FF = "ff_key" // the slot of the FF Scouter key
     val SHAPE = Regex("[A-Za-z0-9]{16}")
 
     private fun secret(): SecretKey {

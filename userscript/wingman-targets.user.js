@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Targets
 // @namespace    ocrp.torn
-// @version      1.2.0
+// @version      1.3.0
 // @description  Torn PDA: fair fight numbers next to player names, a bounty finder with a watch list for people leaving hospital, and hospital countdowns, sorting and filters on the war page. Never attacks for you.
 // @match        https://www.torn.com/*
 // @grant        none
@@ -136,6 +136,7 @@
   // ffKey: '' = not set up, 'pda' = the Torn PDA key, anything else is a key typed in Settings.
   const cfg = { ffKey: '', show: 'ff', minReward: 500000, maxFF: 3, hospital: 5, here: true, warSort: 'torn', warMaxFF: 0, warAway: false, ...load('cfg', {}) };
   const set = change => { Object.assign(cfg, change); save('cfg', cfg); };
+  if (window.WingmanFF && !cfg.ffKey && !cfg.ffOff) cfg.ffKey = 'pda'; // the Wingman app has an FF Scouter key saved and fills it in
 
   async function getJSON(url) {
     if (typeof window.PDA_httpGet !== 'function') throw new Error('This script needs Torn PDA');
@@ -226,10 +227,10 @@
 
   function openSettings() {
     const typed = el('input', { type: 'password', autocomplete: 'off', placeholder: '16 letters and numbers', value: cfg.ffKey === 'pda' ? '' : cfg.ffKey });
-    const message = el('p', { textContent: cfg.ffKey === 'pda' ? 'Using the Torn key saved in the app.' : cfg.ffKey ? 'Using the key below.' : 'Not set up yet.' });
+    const message = el('p', { textContent: cfg.ffKey === 'pda' ? 'Using the key saved in the app.' : cfg.ffKey ? 'Using the key below.' : 'Not set up yet.' });
     message.setAttribute('role', 'status');
     const use = key => {
-      set({ ffKey: key });
+      set({ ffKey: key, ffOff: !key });
       ffError = ''; ffPause = 0;
       message.textContent = key ? 'Saved. Fair fight numbers appear in a moment.' : 'Turned off. No key is sent to FF Scouter.';
       later();
@@ -238,7 +239,7 @@
       el('h2', { textContent: 'Wingman Targets settings' }),
       el('p', { textContent: 'Fair fight numbers come from ffscouter.com. It needs a Torn key that you registered there. The key you choose is sent to that site.' }),
       message,
-      button('Use the Torn key saved in the app', () => use('pda')),
+      button('Use the key saved in the app', () => use('pda')),
       field('Or paste the key you registered', typed),
       button('Save this key', () => { const k = typed.value.trim(); if (/^[A-Za-z0-9]{16}$/.test(k)) use(k); else message.textContent = 'A Torn key is exactly 16 letters and numbers.'; }),
       button('Turn off', () => { typed.value = ''; use(''); }, { className: 'wmtg-quiet' }),
