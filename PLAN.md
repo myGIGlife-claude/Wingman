@@ -1,4 +1,4 @@
-Last updated: 2027-01-01 15:40 UTC
+Last updated: 2027-01-01 17:23 UTC
 
 ## Goal
 Wingman (Torn OC run helper): GCP backend (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
@@ -11,7 +11,9 @@ v1.38 (code 67), published as part of 1.39 (Jonathan asked): "How long you want 
 
 v1.39 (code 68), published 2027-01-01: the empty Wingman card in the recent apps came from the icon's starter screen (`MainActivity` closed with `finish()`), not only from the installer (1.37). Seen on the emulator with 1.36; `try-app.sh` now checks for it.
 
-Next, closed phone, still gray: flight time box and speech bubble on Travel, Recruit Citizens tabs, Forgery, Missions text. Not seen yet: Gym, profile.
+v1.40 (code 69), branch `after-1.39`: from his 16:00 UTC screenshots. Open Fold: Wingman's line on the attack page stands below the title bar (it was squeezed into it), attack page 15% larger; the bar on Torn's pages abroad counts down the stay, or the OC when that is sooner (it showed 86 h to the OC). Closed phone: pages abroad no longer blue; flight time box, speech bubble, crime pages, Missions and Recruit Citizens in the flat look. Checked on redrawn saved pages; flight page and Forgery only roughly (no styles saved for them).
+
+Next: gym and profile on the closed phone (need his screenshots), then the app's own screens in the approved look (targets, alerts, settings; source `design/preview/`), then script group 5 (item locker, race presets).
 
 v1.37 (code 66) published 2027-01-01: Android's installer no longer stays in the recent apps as an empty black card after an update (reproduced and fix tried on an emulator). The update to 1.37 itself still leaves it once, since 1.36 starts it.
 

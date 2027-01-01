@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman
 // @namespace    ocrp.torn
-// @version      1.4.0
+// @version      1.4.1
 // @description  Torn PDA helper: OC countdown, "does a trip fit before my OC?" check, foreign stock watch with restock alarm, and a home checklist (Xanax, gym, crimes). Reads the API only. Every game action stays your tap.
 // @match        https://www.torn.com/*
 // @grant        GM_xmlhttpRequest
@@ -190,6 +190,10 @@
       p.here = destFromText(tr.destination) || destFromText(status.description) || target;
       p.flyBack = flightSecs(cfg, p.here.id, learned);
       p.leaveBy = o.ready ? o.ready - p.flyBack - safety : null;
+      // Two clocks: the time you want to stay, and the last moment that still makes the OC. The one that ends first is shown.
+      const landed = tr.timestamp && tr.timestamp <= t ? tr.timestamp : tr.departed ? tr.departed + p.flyBack : null;
+      const stayEnd = landed && landed + STAY;
+      if (stayEnd && !(p.leaveBy && p.leaveBy <= stayEnd)) p.stayEnd = stayEnd;
       return p;
     }
 
@@ -509,7 +513,8 @@
       parts.push(`✈ ${esc(p.whereShort)}`, `<b>${cd(p.landAt, 'hms')}</b>`);
     } else if (p.phase === 'abroad') {
       parts.push(esc(p.here.short));
-      if (p.leaveBy) parts.push(`leave <b>${cd(p.leaveBy, 'hms')}</b>`);
+      if (p.stayEnd) parts.push(p.stayEnd > p.t ? `time left <b>${cd(p.stayEnd, 'hms')}</b>` : '<b>time is up, fly home</b>');
+      else if (p.leaveBy) parts.push(`leave <b>${cd(p.leaveBy, 'hms')}</b>`);
       if (!S.mem.bought && p.stock && !p.stock.missing) parts.push(p.stock.qty > 0 ? `<b>${p.stock.qty} in stock</b>` : 'sold out');
     } else if (p.phase === 'home') {
       const o = p.oc;
@@ -587,8 +592,11 @@
 
     if (p.phase === 'abroad') {
       const bought = S.mem.bought;
-      h += `<section class="ocrp-next"><div class="ocrp-lbl">In ${esc(p.here.name)} · leave by</div>`;
-      if (p.leaveBy) {
+      h += `<section class="ocrp-next"><div class="ocrp-lbl">In ${esc(p.here.name)} · ${p.stayEnd ? 'time left' : 'leave by'}</div>`;
+      if (p.stayEnd) {
+        h += (p.stayEnd > p.t ? flaps(p.stayEnd, 'sm') : '<div class="ocrp-big">Time to fly home</div>')
+          + `<div class="ocrp-sub">You planned ${stayWords(STAY)} here.${p.leaveBy ? ` For your OC, leave by ${clock(p.leaveBy)}.` : ''}</div>`;
+      } else if (p.leaveBy) {
         h += flaps(p.leaveBy, `sm${p.leaveBy - p.t < 600 ? ' hot' : ''}`)
           + `<div class="ocrp-sub">Latest departure ${clock(p.leaveBy)} — ${fmtDur(p.flyBack)} flight + ${c.safetyMin}m buffer</div>`;
       } else {

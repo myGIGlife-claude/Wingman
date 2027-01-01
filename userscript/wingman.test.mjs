@@ -37,3 +37,15 @@ test('the plan says fly only when the same rule allows it', () => {
   assert.equal(plan(1000 + need).flyOk, true);
   assert.equal(plan(1000 + need - 1).flyOk, false);
 });
+
+test('abroad: the time you want to stay is counted down, unless the OC needs you sooner', () => {
+  const at = 1e6, here = (ready, t, travel) => computePlan({ user: { status: { state: 'Abroad', description: 'In Japan' }, travel: { destination: 'Japan', ...travel } }, oc: ready ? { status: 'Planning', ready_at: ready } : null, cfg: { ...DEFAULTS }, t });
+  assert.equal(here(at + 100 * H, at + 60, { timestamp: at }).stayEnd, at + 3 * H);
+  assert.equal(here(null, at + 60, { timestamp: at }).stayEnd, at + 3 * H);
+  const soon = here(at + 4 * H, at + 60, { timestamp: at });
+  assert.equal(soon.stayEnd, undefined);
+  assert.ok(soon.leaveBy < at + 3 * H);
+  const guess = here(at + 100 * H, at + 60, { departed: at - 9000 });
+  assert.equal(guess.stayEnd, at - 9000 + guess.flyBack + 3 * H);
+  assert.equal(here(at + 100 * H, at, {}).stayEnd, undefined); // landing time unknown: the OC's clock
+});
