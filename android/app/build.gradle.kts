@@ -19,8 +19,8 @@ android {
         applicationId = "com.wingman.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 53
-        versionName = "1.24"
+        versionCode = 54
+        versionName = "1.25"
         // The server every install talks to, built in so players never type it. Override with -Pwingman.backend=... for your own backend.
         buildConfigField("String", "DEFAULT_BACKEND", "\"${(project.findProperty("wingman.backend") as String?) ?: "https://wingman.mygiglife.workers.dev"}\"")
     }

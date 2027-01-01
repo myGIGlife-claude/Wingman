@@ -39,6 +39,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".ScriptsActivity" android:exported="false" android:label="Scripts" android:taskAffinity="com.wingman.app.torn" />
+
         <activity android:name=".LayoutActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
