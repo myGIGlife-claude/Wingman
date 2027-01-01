@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.webkit.*
@@ -28,17 +29,16 @@ import java.net.URL
 import java.util.concurrent.Executors
 
 // Torn itself, in our own app: the player's own logged-in pages with the Wingman scripts on them. It never presses anything on a page.
-// Phones get a bottom bar, wide screens (an open foldable, a tablet) a side bar.
+// The bar at the bottom holds Now, the player's own buttons and Menu. Torn's own links stay on the left of wide screens.
 class TornActivity : Activity() {
-    private class Place(val name: String, val path: String, val icon: Int = 0)
-    private val main = listOf(
-        Place("Now", NOW, R.drawable.t_now), Place("Items", "item.php", R.drawable.i_box_ink), Place("Gym", "gym.php", R.drawable.t_gym),
-        Place("Crimes", "page.php?sid=crimes", R.drawable.t_crimes), Place("Travel", "page.php?sid=travel", R.drawable.i_fly_dim))
+    private class Place(val name: String, val path: String)
+    private val icons = mapOf("item.php" to R.drawable.i_box_ink, "gym.php" to R.drawable.t_gym, "page.php?sid=crimes" to R.drawable.t_crimes, "page.php?sid=travel" to R.drawable.i_fly_dim,
+        "index.php" to R.drawable.t_home, "factions.php?step=your" to R.drawable.t_faction, "page.php?sid=list&type=targets" to R.drawable.i_target_ink, "page.php?sid=ItemMarket" to R.drawable.i_cart_ink, "casino.php" to R.drawable.i_spin_ink)
     private val more = listOf(
         Place("Torn home", "index.php"), Place("City", "city.php"), Place("Faction", "factions.php?step=your"), Place("Messages", "messages.php"), Place("Events", "page.php?sid=events"),
         Place("Targets", "page.php?sid=list&type=targets"), Place("Hospital", "hospitalview.php"), Place("Jail", "jailview.php"), Place("Bazaar", "bazaar.php"),
         Place("Item market", "page.php?sid=ItemMarket"), Place("Auctions", "amarket.php"), Place("Stocks", "page.php?sid=stocks"), Place("Education", "education.php"),
-        Place("Missions", "page.php?sid=missions"), Place("Forums", "forums.php"))
+        Place("Missions", "page.php?sid=missions"), Place("Forums", "forums.php"), Place("Casino", "casino.php"))
 
     private lateinit var web: WebView
     private lateinit var root: LinearLayout
@@ -50,7 +50,7 @@ class TornActivity : Activity() {
     private lateinit var now: NowView
     private lateinit var strip: Strip
     private var nav: View? = null
-    private val buttons = mutableMapOf<Place, LinearLayout>()
+    private val buttons = mutableMapOf<String, LinearLayout>()
     private val handlers = mutableListOf<ScriptHandler>()
     private val net = Executors.newFixedThreadPool(4)
     private var picking: ValueCallback<Array<Uri>>? = null
@@ -62,7 +62,7 @@ class TornActivity : Activity() {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         web = WebView(this).apply {
             setBackgroundColor(INK)
-            settings.apply { javaScriptEnabled = true; domStorageEnabled = true; allowFileAccess = false; allowContentAccess = false; textZoom = zoom(); useWideViewPort = false; setSupportMultipleWindows(true); javaScriptCanOpenWindowsAutomatically = true }
+            settings.apply { javaScriptEnabled = true; domStorageEnabled = true; allowFileAccess = false; allowContentAccess = false; useWideViewPort = false; setSupportMultipleWindows(true); javaScriptCanOpenWindowsAutomatically = true }
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true) // sign-in buttons run in a frame of their own
             webViewClient = Client(); webChromeClient = Chrome()
         }
@@ -74,6 +74,7 @@ class TornActivity : Activity() {
         }
         page = FrameLayout(this).apply { addView(web, -1, -1); addView(offline, -1, -1); addView(bar, FrameLayout.LayoutParams(-1, dp(4))) }
         web.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) fit() }
+        web.setOnTouchListener { _, e -> if (e.action == android.view.MotionEvent.ACTION_UP) tapped(); false }
         now = NowView(this, moves).apply { visibility = View.GONE }
         page.addView(now, -1, -1)
         strip = Strip(this).apply { setOnClickListener { showNow(true) } }
@@ -88,7 +89,7 @@ class TornActivity : Activity() {
             if (Build.VERSION.SDK_INT >= 30) {
                 val e = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
                 v.setPadding(e.left, e.top, e.right, e.bottom)
-                if (!wide()) nav?.visibility = if (i.isVisible(WindowInsets.Type.ime())) View.GONE else View.VISIBLE // more room to type
+                nav?.visibility = if (i.isVisible(WindowInsets.Type.ime())) View.GONE else View.VISIBLE // more room to type
             } else @Suppress("DEPRECATION") v.setPadding(i.systemWindowInsetLeft, i.systemWindowInsetTop, i.systemWindowInsetRight, i.systemWindowInsetBottom)
             i.consumeSystemWindowInsets()
         }
@@ -172,37 +173,77 @@ class TornActivity : Activity() {
     private fun back() { if (onNow) moveTaskToBack(true) else if (web.canGoBack()) web.goBack() else if (signedIn()) showNow(true) else moveTaskToBack(true) }
     @Deprecated("Android 12 and older") override fun onBackPressed() = back()
 
-    // ---- Layout: bottom bar or side bar ----
+    // ---- Layout: the page, and the bar below it ----
     private fun wide() = resources.configuration.screenWidthDp >= 600
 
     private fun arrange() {
-        root.removeAllViews(); buttons.clear()
-        val side = wide()
-        root.orientation = if (side) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-        val bar = LinearLayout(this).apply { orientation = if (side) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL; setBackgroundColor(CARD) }
-        val size = if (side) LinearLayout.LayoutParams(-1, dp(68)) else LinearLayout.LayoutParams(0, dp(60), 1f)
-        for (p in main) { val v = navButton(p.name, p.icon) { go(p) }; buttons[p] = v; bar.addView(v, size) }
-        if (side) bar.addView(navButton("Reload", R.drawable.i_refresh_dim) { showNow(false); web.reload() }, size)
-        bar.addView(navButton("Menu", R.drawable.t_menu) { menu() }, size)
-        if (side) {
-            nav = ScrollView(this).apply { setBackgroundColor(CARD); isVerticalScrollBarEnabled = false; addView(bar) }
-            root.addView(nav, dp(84), -1); root.addView(body, LinearLayout.LayoutParams(0, -1, 1f))
-        } else { nav = bar; root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f)); root.addView(bar, -1, -2) }
+        root.removeAllViews(); (body.parent as? ViewGroup)?.removeView(body); buttons.clear()
+        root.orientation = LinearLayout.VERTICAL
+        val high = dp(if (wide()) 76 else 62); val least = dp(if (wide()) 84 else 58)
+        val keys = LinearLayout(this)
+        fun add(v: LinearLayout) { v.minimumWidth = least; keys.addView(v, LinearLayout.LayoutParams(-2, high, 1f)) }
+        Hotkeys.read(Prefs.get(this, "hotkeys")).forEachIndexed { at, k ->
+            add(navButton(k.name, icons[k.path] ?: 0) { moves.open(HOME + k.path) }.apply { buttons[k.path] = this; setOnLongClickListener { editKey(at); true } })
+        }
+        add(navButton("Add", 0, "+") { addKey() }.apply { contentDescription = "Add a button" })
+        val bar = LinearLayout(this).apply {
+            setBackgroundColor(CARD)
+            addView(navButton("Now", R.drawable.t_now) { showNow(true) }.apply { buttons[NOW] = this }, least, high)
+            addView(HorizontalScrollView(context).apply { isFillViewport = true; isHorizontalScrollBarEnabled = false; isHorizontalFadingEdgeEnabled = true; setFadingEdgeLength(dp(24)); addView(keys) }, LinearLayout.LayoutParams(0, high, 1f))
+            if (wide()) addView(navButton("Reload", R.drawable.i_refresh_dim) { showNow(false); web.reload() }, least, high)
+            addView(navButton("Menu", R.drawable.t_menu) { menu() }, least, high)
+        }
+        nav = bar; root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f)); root.addView(bar, -1, -2)
         markPlace(web.url); shoot() // a new shape is worth a new picture
     }
 
-    private fun navButton(name: String, icon: Int, tap: () -> Unit) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; isFocusable = true; contentDescription = name; setOnClickListener { tap() }
-        addView(ImageView(context).apply { setImageResource(icon) }, dp(24), dp(24))
-        addView(text(name, 12f, DIM).apply { gravity = Gravity.CENTER; maxLines = 1; setPadding(0, dp(4), 0, 0) })
+    // No picture for this page: its first letter, in the same place.
+    private fun navButton(name: String, icon: Int, letter: String = name.take(1).uppercase(), tap: () -> Unit) = LinearLayout(this).apply {
+        val big = wide(); val side = dp(if (big) 30 else 24)
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; isFocusable = true; contentDescription = name; setPadding(dp(4), 0, dp(4), 0); setOnClickListener { tap() }
+        addView(if (icon != 0) ImageView(context).apply { setImageResource(icon) } else text(letter, 0f, DIM).apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, side * 0.8f); includeFontPadding = false; gravity = Gravity.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD }, side, side)
+        addView(text(name, if (big) 15f else 12f, DIM).apply { gravity = Gravity.CENTER; maxLines = 1; setPadding(0, dp(4), 0, 0) })
         paint(this, false)
     }
     private fun paint(b: LinearLayout, on: Boolean) {
         val c = if (on) AMBER else DIM
-        (b.getChildAt(0) as ImageView).imageTintList = ColorStateList.valueOf(c); (b.getChildAt(1) as TextView).setTextColor(c); b.isSelected = on
+        b.getChildAt(0).let { if (it is ImageView) it.imageTintList = ColorStateList.valueOf(c) else (it as TextView).setTextColor(c) }
+        (b.getChildAt(1) as TextView).setTextColor(c); b.isSelected = on
     }
-    private fun markPlace(url: String?) = buttons.forEach { (p, b) -> paint(b, if (onNow || p.path == NOW) onNow && p.path == NOW else url?.substringAfter("torn.com/")?.startsWith(p.path) == true) }
-    private fun go(p: Place) = if (p.path == NOW) showNow(true) else moves.open(HOME + p.path)
+    private fun markPlace(url: String?) { val at = if (onNow) NOW else Hotkeys.match(buttons.keys.filter { it != NOW }, url); buttons.forEach { (p, b) -> paint(b, p == at) } }
+    private fun go(p: Place) = moves.open(HOME + p.path)
+
+    // ---- The player's own buttons ----
+    private fun saveKeys(k: List<Hotkey>) { Prefs.put(this, "hotkeys", Hotkeys.write(k)); arrange() }
+
+    private fun addKey() {
+        val keys = Hotkeys.read(Prefs.get(this, "hotkeys"))
+        val here = if (onNow) null else Hotkeys.path(web.url)
+        val places = (Hotkeys.START + more.map { Hotkey(it.name, it.path) }).filter { p -> keys.none { it.path == p.path } }
+        val names = listOfNotNull(here?.let { "The page I'm on now" }) + places.map { it.name }
+        AlertDialog.Builder(this).setTitle("Add a button").setNegativeButton("Cancel", null)
+            .setItems(names.toTypedArray()) { _, i ->
+                val p = places.getOrNull(if (here != null) i - 1 else i)
+                if (p != null) { saveKeys(keys + p); say("Added. Hold a button to move, rename or remove it.") }
+                else if (here != null) nameKey("", "Name this button") { saveKeys(keys + Hotkey(it, here)); say("Added. Hold a button to move, rename or remove it.") }
+            }.show()
+    }
+
+    private fun editKey(at: Int) {
+        val keys = Hotkeys.read(Prefs.get(this, "hotkeys")); val k = keys.getOrNull(at) ?: return
+        val jobs = listOfNotNull(
+            if (at > 0) "Move left" to { saveKeys(Hotkeys.move(keys, at, -1)) } else null,
+            if (at < keys.lastIndex) "Move right" to { saveKeys(Hotkeys.move(keys, at, 1)) } else null,
+            "Rename" to { nameKey(k.name, "Rename ${k.name}") { n -> saveKeys(keys.mapIndexed { i, o -> if (i == at) o.copy(name = n) else o }) } },
+            "Remove" to { saveKeys(keys.filterIndexed { i, _ -> i != at }) })
+        AlertDialog.Builder(this).setTitle(k.name).setItems(jobs.map { it.first }.toTypedArray()) { _, i -> jobs[i].second() }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun nameKey(old: String, title: String, done: (String) -> Unit) {
+        val f = EditText(this).apply { setText(old); hint = "Short name"; isSingleLine = true; filters = arrayOf(android.text.InputFilter.LengthFilter(12)) }
+        val d = AlertDialog.Builder(this).setTitle(title).setView(f).setPositiveButton("Save", null).setNegativeButton("Cancel", null).show()
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { val n = f.text.toString().trim(); if (n.isEmpty()) f.error = "Type a name" else { d.dismiss(); done(n) } }
+    }
 
     private fun text(t: String, size: Float, color: Int) = TextView(this).apply { text = t; textSize = size; setTextColor(color) }
     private fun action(t: String, tap: () -> Unit) = Button(this).apply { text = t; isAllCaps = false; textSize = 15f; setTextColor(PAPER); setBackgroundResource(R.drawable.btn_ghost); setOnClickListener { tap() } }
@@ -225,7 +266,7 @@ class TornActivity : Activity() {
         col.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             val now = text("${zoom()}%", 16f, PAPER).apply { gravity = Gravity.CENTER }
-            fun step(by: Int) { val z = (zoom() + by).coerceIn(80, 200); Prefs.put(context, "text_zoom", "$z"); web.settings.textZoom = z; now.text = "$z%" }
+            fun step(by: Int) { val z = (zoom() + by).coerceIn(80, 200); Prefs.put(context, zoomKey(), "$z"); web.settings.textZoom = z; now.text = "$z%" }
             addView(action("A−") { step(-10) }.apply { contentDescription = "Smaller text" }, LinearLayout.LayoutParams(0, dp(52), 1f)); addView(now, LinearLayout.LayoutParams(0, -2, 1f))
             addView(action("A+") { step(10) }.apply { contentDescription = "Larger text" }, LinearLayout.LayoutParams(0, dp(52), 1f))
         })
@@ -356,11 +397,17 @@ class TornActivity : Activity() {
     private fun shoot() { web.removeCallbacks(shot); if (Prefs.get(this, "shots") == "1") web.postDelayed(shot, 4000) }
     private fun markShots() { shots.visibility = if (Prefs.get(this, "shots") == "1") View.VISIBLE else View.GONE; shoot() }
 
-    private fun takeShot() {
+    // Opening the chat loads no page, so a tap asks for a picture when a chat window is open.
+    private val chatShot = Runnable {
+        if (!onNow && !isDestroyed) web.evaluateJavascript("[...document.querySelectorAll('#chatRoot *')].some(e=>e.offsetHeight>200&&e.offsetWidth>150&&e.checkVisibility())") { if (it == "true") takeShot("-chat") }
+    }
+    private fun tapped() { web.removeCallbacks(chatShot); if (Prefs.get(this, "shots") == "1") web.postDelayed(chatShot, 2500) }
+
+    private fun takeShot(extra: String = "") {
         if (onNow) return // the picture would show our own screen, not Torn's page
         val url = web.url ?: return
-        val name = Shots.name(url) ?: return
-        val now = System.currentTimeMillis(); val spot = "$url ${web.width}"
+        val name = (Shots.name(url) ?: return).take(75) + extra
+        val now = System.currentTimeMillis(); val spot = if (extra.isEmpty()) "$url ${web.width}" else "$extra ${web.width}"
         if (!hasWindowFocus() || web.width == 0 || now - (lastShot[spot] ?: 0) < 10 * 60_000) return // the same page at the same size: once in 10 minutes
         web.evaluateJavascript("!!window._cf_chl_opt||!!document.querySelector('input[type=password],input[autocomplete=one-time-code]')||/two-factor authentication/i.test(document.body.innerText)") { skip -> // the "are you human" page, or a password or login code on screen
             if (skip != "false" || web.url != url || onNow || isDestroyed) return@evaluateJavascript
@@ -453,15 +500,18 @@ class TornActivity : Activity() {
     // just enough that Torn picks the full page, which fills the screen. Torn PDA's "browser scale" does the same.
     private fun fit() {
         if (web.width == 0) return
-        val full = wide() && Prefs.get(this, "full_page") != "0" && web.width < FULL_PAGE * resources.displayMetrics.density
-        web.setInitialScale(if (full) (web.width * 100 / FULL_PAGE) else 0) // 0 = Android's own choice
+        web.setInitialScale(if (full()) (web.width * 100 / FULL_PAGE) else 0) // 0 = Android's own choice
+        web.settings.textZoom = zoom()
     }
+    private fun full() = wide() && Prefs.get(this, "full_page") != "0" && web.width < FULL_PAGE * resources.displayMetrics.density
 
-    private fun zoom() = Prefs.get(this, "text_zoom").toIntOrNull() ?: 100
+    // The zoomed-out full page needs larger words, so it has a text size of its own. At 120% nearly everything still fits Torn's boxes.
+    private fun zoomKey() = if (full()) "text_zoom_full" else "text_zoom"
+    private fun zoom() = Prefs.get(this, zoomKey()).toIntOrNull() ?: if (full()) 120 else 100
 
     companion object {
         private const val PICK = 1
-        private const val FULL_PAGE = 1010 // wide enough for Torn's full page, which starts above 1000
+        private const val FULL_PAGE = 1003 // just wide enough for Torn's full page, which starts at 1002
         private const val NOW = "now"
         private const val HOME = "https://www.torn.com/"
         private val TORN = setOf("https://www.torn.com")

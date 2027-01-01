@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Look
 // @namespace    wingman.torn
-// @version      1.3.0
+// @version      1.4.0
 // @description  Makes Torn's pages fit phones and open folding phones. Changes only how a page looks.
 // @match        https://www.torn.com/*
 // @run-at       document-end
@@ -52,7 +52,19 @@
 .wml-wide [data-wml-w]{width:var(--wml-w)!important;max-width:none!important}
 /* Pages with a map or a game measure themselves: only larger, in Torn's own proportions. */
 #mainContainer .content-wrapper.wml-zoom{zoom:1.75}
+}
+/* The Wingman app on an open Fold: Torn's full page (1003px or a little more), with the space at the sides given to Torn's links. The app makes all words 20% larger. */
+@media (min-width:1001px) and (max-width:1060px){
+.wml-app #mainContainer:has(>#sidebarroot){width:100%!important;max-width:none!important;box-sizing:border-box;margin:0!important;padding:0 2px!important;justify-content:space-between}
+.wml-app #mainContainer>#sidebarroot{zoom:1.2;flex:none;margin:0!important}
+.wml-app #mainContainer>#sidebarroot~.content-wrapper{flex:none;margin-left:0!important;margin-right:0!important;padding-bottom:80px!important}
+/* Words with no room to grow. */
+.wml-app #sidebarroot :is([class*="bar-name___"],[class*="bar-value___"],[class*="bar-descr___"],[class*="point-block___"] *){font-size:10px!important;letter-spacing:0!important}
+.wml-app .header-menu .menu-item-link .link-text{font-size:10px!important;letter-spacing:0!important}
+.wml-app .ui-tabs-anchor .tab-name{font-size:.85em!important}
+.wml-app #chatRoot{zoom:1.35}
 }`;
+  if (window.WingmanNative) document.documentElement.classList.add('wml-app');
   document.head.append(style);
 
   const fold = matchMedia('(min-width:601px) and (max-width:1000px)');

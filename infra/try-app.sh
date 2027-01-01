@@ -18,6 +18,7 @@ see() { for _ in $(seq 20); do dump | grep -qF "$1" && { echo "ok: saw $1"; retu
 adb install -r "$apk" >/dev/null || { echo "install failed"; exit 1; }
 adb shell am start -W -n com.wingman.app/.TornActivity >/dev/null
 see "Help shape the new look?"; tap No
+tap "Add a button"; see "The page I'm on now"; tap City; see City; shot 0-bar
 tap Menu; see "Text size"; shot 1-menu
 tap Scripts; see "Scripts you added"; shot 2-scripts
 tap "Add a script from a link"; see "Open Greasy Fork"
