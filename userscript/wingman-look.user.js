@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Look
 // @namespace    wingman.torn
-// @version      1.2.0
+// @version      1.3.0
 // @description  Makes Torn's pages fit phones and open folding phones. Changes only how a page looks.
 // @match        https://www.torn.com/*
 // @run-at       document-end
@@ -47,40 +47,77 @@
 .travel-people .right-side .status{width:112px!important}
 .travel-people .right-side .attack{width:64px!important}
 .travel-people .center-side-bottom{flex:none;width:190px!important;border:0!important}
-/* Other pages: the same full width. Blocks that Torn holds at 386px get data-wml-full below. */
-#mainContainer .content-wrapper.wml-wide{width:auto!important;max-width:none!important;flex:1 1 auto;min-width:0;margin-left:12px!important;margin-right:12px!important}
-.wml-wide [data-wml-full]{width:auto!important;max-width:none!important}
-.wml-wide .games-list{display:flex!important;flex-wrap:wrap;justify-content:center;gap:10px}
-.wml-wide .games-list>li{float:none!important;margin:0!important}
+/* Other pages: larger, and as wide as the screen. The script below works out the widths. */
+#mainContainer .content-wrapper.wml-wide{zoom:1.25;width:auto!important;max-width:none!important;flex:1 1 auto;min-width:0;margin-left:10px!important;margin-right:10px!important}
+.wml-wide [data-wml-w]{width:var(--wml-w)!important;max-width:none!important}
+/* Pages with a map or a game measure themselves: only larger, in Torn's own proportions. */
+#mainContainer .content-wrapper.wml-zoom{zoom:1.75}
 }`;
   document.head.append(style);
 
-  // Pages seen on a real open Fold. Crimes is left out: its games measure the page themselves.
-  const WIDE = /^\/(?:(?:index|factions|casino|forums)\.php|page\.php\?(?:.*&)?sid=(?:missions|awards|education)\b)/;
   const fold = matchMedia('(min-width:601px) and (max-width:1000px)');
-  const OLD = 386; // the width Torn gives every page on these screens
+  const SMALL = 70; // icons, thumbnails and the like keep their size next to wider neighbors
+  const KEEP = /^(IMG|CANVAS|IFRAME|VIDEO|INPUT|BUTTON|SELECT|TEXTAREA|BR|SCRIPT|STYLE)$/;
+  const px = (s, ...names) => names.reduce((n, k) => n + (parseFloat(s[k]) || 0), 0);
+  const seen = new WeakMap(); // box -> its inner width and its rows of children, in Torn's own layout
   let wait = 0, failed = '';
+
+  function measure(box, depth) {
+    const s = getComputedStyle(box), rows = [];
+    seen.set(box, { was: box.clientWidth - px(s, 'paddingLeft', 'paddingRight'), rows });
+    for (const el of box.children) {
+      if (el instanceof HTMLElement && !el.offsetWidth) continue; // a closed tab: measured when it opens
+      if (!seen.get(el)) seen.set(el, null);
+      if (!(el instanceof HTMLElement) || KEEP.test(el.tagName) || el.id === 'ocrp-root') continue;
+      const c = getComputedStyle(el);
+      if (/absolute|fixed/.test(c.position) || c.display === 'inline' || c.display.startsWith('table')) continue;
+      const k = { el, w: el.offsetWidth, gap: px(c, 'marginLeft', 'marginRight'), edge: c.boxSizing === 'border-box' ? 0 : px(c, 'paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'), x: el.offsetLeft, y: el.offsetTop, h: el.offsetHeight };
+      // Side by side means: starts where the one before it ends, above that one's bottom.
+      const last = rows.at(-1)?.at(-1);
+      if (last && k.x >= last.x + last.w - 3 && k.y < last.y + last.h - 2) rows.at(-1).push(k); else rows.push([k]);
+      if (depth < 16) measure(el, depth + 1);
+    }
+  }
+
+  // Every row that filled its box before fills it again, each part in proportion.
+  function share(box) {
+    const old = seen.get(box);
+    if (!old || old.was < 60) return;
+    const now = box.clientWidth - px(getComputedStyle(box), 'paddingLeft', 'paddingRight'), sizes = new Map();
+    if (now < old.was + 10) return;
+    for (const row of old.rows) {
+      const sum = row.reduce((n, k) => n + k.w, 0), gaps = row.reduce((n, k) => n + k.gap, 0);
+      const big = row.filter(k => k.w > SMALL), parts = big.length ? big : row, total = parts.reduce((n, k) => n + k.w, 0);
+      const full = sum + gaps >= old.was - 24 && sum + gaps <= old.was + 2;
+      for (const k of row) {
+        if (full && parts.includes(k)) sizes.set(k.w, Math.floor((now - (old.was - total)) * k.w / total));
+        const w = full && !parts.includes(k) ? 0 : sizes.get(k.w); // a last, half-empty row follows the rows above it
+        if (w) { k.el.style.setProperty('--wml-w', w - k.edge + 'px'); k.el.dataset.wmlW = ''; }
+        share(k.el);
+      }
+    }
+  }
+
   function widen() {
     wait = 0;
     const page = document.querySelector('.content-wrapper');
-    if (!page || !fold.matches || failed === location.href || page.matches('.travelling') || !WIDE.test(location.pathname + location.search)) { page?.classList.remove('wml-wide'); return; }
-    page.classList.add('wml-wide');
-    if (page.clientWidth < OLD + 60) return;
-    // Top down: a block that still has the old full width inside a wider parent is held by Torn's stylesheet.
-    const look = (box, depth) => {
-      for (const el of box.children) {
-        if (!(el instanceof HTMLElement) || el.id === 'ocrp-root' || /^(IMG|CANVAS|TABLE|IFRAME|VIDEO)$/.test(el.tagName)) continue;
-        const w = el.offsetWidth;
-        if (w >= OLD - 22 && w <= OLD && box.clientWidth > OLD + 40 && /^(block|flex|grid|list-item)$/.test(getComputedStyle(el).display)) el.setAttribute('data-wml-full', '');
-        if (depth < 14 && el.offsetWidth > OLD) look(el, depth + 1);
-      }
-    };
-    look(page, 0);
-    // Never trade a narrow page for one that runs off the side.
-    if (document.documentElement.scrollWidth > innerWidth + 4) { page.classList.remove('wml-wide'); failed = location.href; }
+    if (!page) return;
+    const on = fold.matches && !page.matches('.travelling'), zoom = on && (failed === location.href || /[?&]sid=(crimes|travel)\b/.test(location.search));
+    if (on && !zoom && (!seen.has(page) || [...page.querySelectorAll('*')].some(e => !seen.has(e) && seen.get(e.parentElement) && e.offsetWidth))) {
+      const y = scrollY;
+      page.classList.remove('wml-wide', 'wml-zoom'); // back to Torn's layout for a moment, never drawn
+      measure(page, 0);
+      page.classList.add('wml-wide');
+      share(page);
+      if (scrollY !== y) scrollTo({ top: y, behavior: 'instant' });
+    } else if (on && !zoom && !page.classList.contains('wml-wide')) { page.classList.add('wml-wide'); share(page); }
+    page.classList.toggle('wml-zoom', zoom);
+    page.classList.toggle('wml-wide', on && !zoom);
+    // A page that would run off the side keeps Torn's proportions.
+    if (on && !zoom && document.documentElement.scrollWidth > innerWidth + 4) { failed = location.href; widen(); }
   }
   const soon = () => { if (!wait) wait = setTimeout(widen, 250); };
   widen();
-  new MutationObserver(soon).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(soon).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
   fold.addEventListener('change', soon);
 })();
