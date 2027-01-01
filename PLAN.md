@@ -1,4 +1,4 @@
-Last updated: 2027-01-01 11:15
+Last updated: 2027-01-01 09:30 UTC
 
 ## Goal
 Wingman (Torn OC run helper): GCP backend (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
@@ -7,7 +7,9 @@ Wingman (Torn OC run helper): GCP backend (tick every minute) + Android widget/F
 v1.26 (code 55) published 2027-01-01: Now screen, countdown strip, OC board only on Torn's home page inside the app.
 v1.27 (code 56) published 2027-01-01: Look 1.2.0 stretches Torn's fixed 386px pages to the open Fold's width (home, faction, missions, awards, education, casino, forums; crimes left out on purpose). Tested only on rebuilt layouts, not the real pages: after the update, look at his new fold screenshots (R2 `shots/`) and fix page by page. Still missing: screenshots of items, gym and city on the open Fold.
 v1.28 (code 57): his open-Fold screenshots of 1.27 showed faction with gaps, and items, gym, crimes and travel agency still 386px. Look 1.3.0 is one rule for every page: zoom 1.25, Torn's rows are measured first, then each row fills the width in proportion (crimes and travel agency: only zoom 1.75). Tested on pages redrawn from saved layouts, not the real ones. Saved layouts now include Torn's style rules (`css`), so the next round can be tested on true copies: download `layouts/*-fold.json` from R2 first.
-v1.34 (code 63), branch `after-1.33`: closed phone, Travel (flat panels), Items (flat category buttons, 14px names), player lists (room for "Traveling", fair fight number below the name), larger item pictures in the map markers. Checked on redrawn saved pages; the travel page has only part of Torn's styles saved, so look at his next screenshot. Next: crimes pages, faction, gym, profile on the closed phone.
+v1.35 (code 64), branch `after-1.34`: smaller yellow card on the Now screen with the phone closed (Jonathan: overbearing); open Fold unchanged.
+
+v1.34 (code 63) published 2027-01-01: closed phone, Travel (flat panels), Items (flat category buttons, 14px names), player lists (room for "Traveling", fair fight number below the name), larger item pictures in the map markers. Checked on redrawn saved pages; the travel page has only part of Torn's styles saved, so look at his next screenshot. Next: crimes pages, faction, gym, profile on the closed phone.
 
 v1.33 (code 62) published 2027-01-01: own markers for city items (tap zooms in, list rows find them, picked-up items leave the count); first step of the closed-phone look: flat warm panels, no news line, bigger bar numbers and page titles. Next: his reaction, then page by page (Items, Travel, Crimes first).
 
