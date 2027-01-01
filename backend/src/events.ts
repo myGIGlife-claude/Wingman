@@ -2,7 +2,7 @@
 import { clock } from './model.ts';
 
 export interface Prev { homeAt?: number | null; phase?: string; nextId?: string | null; qty?: number | null; ocNow?: boolean; arrival?: number | null }
-export interface Evt { key: string; type: string; text: string; url: string | null }
+export interface Evt { key: string; type: string; text: string; url: string | null; at?: number } // at: when it was first tried, for alerts that could not be delivered
 
 const TORN = 'https://www.torn.com';
 

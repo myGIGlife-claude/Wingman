@@ -1,7 +1,7 @@
 name: Android
 on:
   push:
-    paths: ['android/**', 'backend/**', 'userscript/**', 'infra/try-*', '.github/workflows/android.yml']
+    paths: ['android/**', 'backend/**', 'worker/**', 'userscript/**', 'infra/try-*', '.github/workflows/android.yml']
   workflow_dispatch:
 concurrency: { group: 'android-${{ github.ref }}', cancel-in-progress: true }
 jobs:
@@ -13,6 +13,8 @@ jobs:
         with: { node-version: '24' }
       - run: npm ci && npx tsc --noEmit && npm test
         working-directory: backend
+      - run: npm ci && npx tsc --noEmit && node build.mjs && npm test
+        working-directory: worker
       - run: node --test userscript/wingman.test.mjs userscript/wingman-bazaar.test.mjs userscript/wingman-auction.test.mjs userscript/wingman-christmas.test.mjs userscript/wingman-crimes.test.mjs userscript/wingman-targets.test.mjs userscript/wingman-health.test.mjs userscript/wingman-company.test.mjs userscript/wingman-city.test.mjs
   apk:
     runs-on: ubuntu-latest
@@ -22,7 +24,7 @@ jobs:
         with: { distribution: temurin, java-version: '21', cache: gradle }
       - name: Add google-services.json
         run: |
-          if [ -z "$GOOGLE_SERVICES_JSON_B64" ]; then echo "::error::Add the GOOGLE_SERVICES_JSON_B64 repository secret first (see README step 10)."; exit 1; fi
+          if [ -z "$GOOGLE_SERVICES_JSON_B64" ]; then echo "::error::Add the GOOGLE_SERVICES_JSON_B64 repository secret first (see README step 4)."; exit 1; fi
           echo "$GOOGLE_SERVICES_JSON_B64" | base64 -d > android/app/google-services.json
         env:
           GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}

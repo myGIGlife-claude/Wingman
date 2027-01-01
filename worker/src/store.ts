@@ -1,4 +1,4 @@
-// D1 version of backend/src/store.ts: same exports, so tick.ts runs unchanged.
+// Everything kept in D1.
 import { env } from 'cloudflare:workers';
 import { ALERT_DEFAULTS, sanitizeSettings, SETTING_DEFAULTS, type Settings } from '../../backend/src/settings.ts';
 
@@ -14,7 +14,7 @@ export async function getSettings(uid: string): Promise<Settings> {
   const saved = sanitizeSettings(parse((await first('SELECT json FROM settings WHERE uid = ?', uid))?.json));
   return { ...SETTING_DEFAULTS, ...saved, alerts: { ...ALERT_DEFAULTS, ...saved.alerts } };
 }
-// Firestore's set(merge) merged nested maps, so a partial alerts object only changes the switches it names.
+// Nested merge: a partial alerts object only changes the switches it names.
 export async function putSettings(uid: string, s: unknown) {
   const old = sanitizeSettings(parse((await first('SELECT json FROM settings WHERE uid = ?', uid))?.json)), add = sanitizeSettings(s);
   const next = { ...old, ...add, ...(old.alerts || add.alerts ? { alerts: { ...old.alerts, ...add.alerts } } : {}) };
@@ -24,7 +24,9 @@ export const getState = async (uid: string): Promise<any> => parse((await first(
 // YATA stock and restock history are shared (see shared.ts); never store them per user.
 export const saveState = async (uid: string, s: any) => {
   const { yata, hist, ...rest } = s;
-  await run('INSERT INTO state (uid, json) VALUES (?, ?) ON CONFLICT(uid) DO UPDATE SET json = excluded.json', uid, JSON.stringify(rest));
+  // Only for an account that still exists: a tick that was running while the player deleted it must not bring the data back.
+  await run(`INSERT INTO state (uid, json) SELECT ?1, ?2 WHERE ?1 = '${OWNER}' OR EXISTS (SELECT 1 FROM users WHERE uid = ?1)
+    ON CONFLICT(uid) DO UPDATE SET json = excluded.json`, uid, JSON.stringify(rest));
 };
 // One statement, so a BOUGHT tap during a tick is never lost to a read-modify-write.
 export const setBought = async (uid: string, bought: boolean) => {
@@ -32,9 +34,11 @@ export const setBought = async (uid: string, bought: boolean) => {
     ON CONFLICT(uid) DO UPDATE SET json = json_set(json, '$.bought', json(?2))`, uid, String(bought));
 };
 
-// Keeps the newest MAX_DEVICES tokens per player.
+// Keeps the newest MAX_DEVICES tokens per player. A phone belongs to whoever signed in on it last, so it leaves any other account.
 export async function addDevice(uid: string, token: string, platform: string) {
   const stmts = [
+    db().prepare('UPDATE users SET has_device = EXISTS (SELECT 1 FROM devices d WHERE d.uid = users.uid AND d.token <> ?1) WHERE uid IN (SELECT uid FROM devices WHERE token = ?1 AND uid <> ?2)').bind(token, uid),
+    db().prepare('DELETE FROM devices WHERE token = ? AND uid <> ?').bind(token, uid),
     db().prepare('INSERT INTO devices (uid, token, platform, seen) VALUES (?, ?, ?, ?) ON CONFLICT(uid, token) DO UPDATE SET platform = excluded.platform, seen = excluded.seen').bind(uid, token, platform, Date.now()),
     db().prepare('DELETE FROM devices WHERE uid = ?1 AND token NOT IN (SELECT token FROM devices WHERE uid = ?1 ORDER BY seen DESC LIMIT ?2)').bind(uid, MAX_DEVICES),
   ];
@@ -61,7 +65,7 @@ const fromRow = (r: any): UserRec | undefined => r ? {
 } : undefined;
 
 export const getUser = async (uid: string) => fromRow(await first('SELECT * FROM users WHERE uid = ?', uid));
-// Writes only the fields given (Firestore set-merge semantics).
+// Writes only the fields given.
 export async function putUser(u: Partial<UserRec> & { uid: string }) {
   const keys = Object.keys(u).filter(k => k in COLS && (u as any)[k] !== undefined);
   const val = (k: string) => { const v = (u as any)[k]; return typeof v === 'boolean' ? Number(v) : v; };
@@ -70,6 +74,8 @@ export async function putUser(u: Partial<UserRec> & { uid: string }) {
     + (cols.length ? ` ON CONFLICT(uid) DO UPDATE SET ${cols.map(c => `${c} = excluded.${c}`).join(', ')}` : ' ON CONFLICT(uid) DO NOTHING');
   await run(sql, u.uid, ...keys.map(val));
 }
+// An update only, so it cannot bring back an account deleted during the tick.
+export const setBackoff = (uid: string, until: number) => run('UPDATE users SET backoff_until = ? WHERE uid = ?', until, uid);
 export const userByTokenHash = async (hash: string) => fromRow(await first('SELECT * FROM users WHERE token_hash = ? LIMIT 1', hash));
 // Only players the cron should tick: active, with a phone, not backing off after a key problem.
 export async function listDueUsers(now: number): Promise<UserRec[]> {

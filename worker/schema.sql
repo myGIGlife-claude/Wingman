@@ -1,4 +1,4 @@
--- Wingman on D1. Same logical data as the Firestore layout; the owner is uid 'owner' in settings/state/devices
+-- Wingman on D1. The owner is uid 'owner' in settings/state/devices
 -- (the owner has no users row: its key is the TORN_KEY secret). State and settings are JSON text.
 CREATE TABLE IF NOT EXISTS users (
   uid TEXT PRIMARY KEY,            -- 'p<tornId>'

@@ -1,27 +1,20 @@
-# Wingman backend on Cloudflare Workers
+# Wingman's server on Cloudflare Workers
 
-A port of `backend/` (Cloud Run + Firestore + FCM + Cloud Scheduler) to one Cloudflare Worker on the **free plan**:
-D1 replaces Firestore, R2 holds release APKs, FCM is called over HTTP v1, and a cron trigger replaces Cloud Scheduler.
-
-Routes, headers (`x-wingman-key`, `x-tick-key`, `x-invite-code`), status codes and JSON bodies match `backend/src/app.ts`,
-so the Android app and the userscript need only the new base URL. New: a public `GET /health`.
+One Worker on the **free plan**: D1 holds the data, R2 the release APKs, notifications go through FCM's HTTP v1 API, and a
+cron trigger runs the tick every minute.
 
 ## How it is built
 
-`build.mjs` bundles `src/index.ts` with esbuild. Backend files import `./store.ts`, `./shared.ts`, `./fcm.ts` and `./torn.ts`
-by relative path. The build swaps those for the versions in `src/`, so `tick.ts`, `plan.ts`, `model.ts`, `events.ts`,
-`more*.ts`, `ff*.ts`, `chain*.ts`, `keycheck.ts`, `crypto.ts` and the rest of `backend/src` run unchanged.
+`build.mjs` bundles `src/index.ts` with esbuild. Pure logic (planning, alerts, parsers, Torn calls) lives in `../backend/src`;
+everything that touches the database, notifications or requests is here.
 
-| File | Replaces | Notes |
-|---|---|---|
-| `src/index.ts` | `app.ts`, `server.ts`, `accounts.ts` | Plain fetch router (no framework), cron handler, per-player tick |
-| `src/store.ts` | `store.ts` (Firestore) | D1. Owner is uid `owner`; settings/state are JSON text |
-| `src/shared.ts` | `shared.ts` (Firestore) | Shared YATA, restock history, NPC loot, gyms, calendar, bounties, stocks in the `shared` table |
-| `src/fcm.ts`, `src/jwt.ts` | `fcm.ts`, `firebase.ts` | FCM HTTP v1, OAuth token from an RS256 JWT signed with Web Crypto, cached in memory and D1 |
-| `src/torn.ts` | `torn.ts` (re-exports it) | Torn error 18 is a key problem, 24 is transient |
-
-`crypto.ts` runs as is through `nodejs_compat` (`node:crypto` AES-256-GCM), so keys encrypted by the Cloud Run backend
-decrypt with the same `KEY_ENC_SECRET`.
+| File | What |
+|---|---|
+| `src/index.ts` | Plain fetch router (no framework), cron handler, per-player tick |
+| `src/tick.ts`, `src/moretick.ts` | One player's tick: read Torn, plan, push |
+| `src/store.ts` | D1. Owner is uid `owner`; settings/state are JSON text |
+| `src/shared.ts` | YATA, restock history, NPC loot, gyms, calendar, bounties, stocks in the `shared` table |
+| `src/fcm.ts`, `src/jwt.ts` | FCM HTTP v1, OAuth token from an RS256 JWT signed with Web Crypto, cached in memory and D1 |
 
 ### The tick
 
@@ -36,20 +29,21 @@ The free plan allows 32 Worker invocations per request, so one cron reaches at m
 window of 30 is ticked each minute, so every player is still ticked, just less often (every `ceil(N/30)` minutes).
 
 Inside a player's tick, outside calls (Torn, YATA, FF Scouter) stop at 40 per invocation, so the FCM calls at the end
-always fit under the 50-subrequest limit. When the budget runs out, the optional parts (for example FF Scouter profile
-lookups) are skipped for that minute, just like a network error.
+always fit under the 50-subrequest limit. FF Scouter's profile lookups run last, so
+they get what is left; anything over the budget is skipped for that minute, just like a network error.
 
-### Changes from the Cloud Run version (audit fixes)
+### Rules worth knowing
 
 - `/keycheck` without a signed-in player counts the attempt in the same per-IP bucket as `/signup` (10 an hour) **before**
   it compares the invite code. The client IP comes from `CF-Connecting-IP`.
-- Rate limits live in D1 (`ratelimit` table), so they hold across isolates. Cloud Run kept them in memory.
+- Rate limits live in D1 (`ratelimit` table), so they hold across isolates.
 - `POST /register` checks the FCM token (string, 32 to 4096 URL-safe characters or `:`), and keeps at most 5 devices per
-  player (oldest dropped).
+  player (oldest dropped). A phone leaves every other account it was registered to.
+- An alert that reached none of a player's phones is kept in their state (`unsent`) and tried again for 10 minutes.
 - `POST /test` allows 1 test notification per 30 s per player (429 otherwise).
-- A key problem (Torn errors 2, 10, 13, 18) backs the player off for 10 minutes instead of switching the account off for
+- A key problem (Torn errors 2, 10, 13, 16, 18) backs the player off for 10 minutes instead of switching the account off for
   good. `PUT /key` and signing up again clear it.
-- Fewer D1 writes: `lastTickAt` is no longer written each tick, state is saved only when it changed (as before), shared rows
+- Few D1 writes: `lastTickAt` is no longer written each tick, state is saved only when it changed (as before), shared rows
   are written only when their content changed, the tick lease is never released (it expires), and players whose last FCM
   token died stop being ticked (`has_device = 0`) until the app registers again.
 
@@ -108,7 +102,7 @@ Set each with `npx wrangler secret put <NAME>` (it prompts for the value; never 
 |---|---|---|
 | `TICK_SECRET` | yes | Protects `POST /tick` and the internal per-player tick |
 | `APP_SECRET` | for the owner | The owner's shared app key |
-| `KEY_ENC_SECRET` | for accounts | AES-GCM secret for stored Torn / FF Scouter keys; use the same value as on Cloud Run to keep existing encrypted keys |
+| `KEY_ENC_SECRET` | for accounts | AES-GCM secret for stored Torn / FF Scouter keys |
 | `INVITE_CODE` | for sign-up | Invite code; sign-up is closed without it |
 | `TORN_KEY` | yes | Owner's Torn key; also used for shared data (gyms, calendar, bounties, stocks) |
 | `FFSCOUTER_KEY` | optional | Owner's FF Scouter key |
@@ -125,10 +119,10 @@ npm run db:local                      # creates the tables in the local D1
 cp .dev.vars.example .dev.vars        # then fill in; .dev.vars is gitignored
 npm run dev                           # wrangler dev --local --test-scheduled on :8787
 curl "http://localhost:8787/__scheduled?cron=*+*+*+*+*"   # runs the cron handler once
-npm test                              # unit tests (runs Node 24 through npx)
+npm test                              # builds, then runs all tests on Node 24 (through npx)
 ```
 
-## Deploy (not done yet)
+## Deploy
 
 ```sh
 cd worker && npm ci
@@ -140,7 +134,13 @@ for s in TICK_SECRET APP_SECRET KEY_ENC_SECRET INVITE_CODE TORN_KEY FFSCOUTER_KE
 npx wrangler deploy
 ```
 
-Then point the app and the userscript at the `workers.dev` URL (or a custom domain), and turn off Cloud Scheduler.
+Then point the app and the userscript at the `workers.dev` URL (or a custom domain).
+
+Screenshots from developer mode are deleted after 30 days by a rule on the bucket (set once):
+
+```sh
+npx wrangler r2 bucket lifecycle add wingman-releases shots-30-days shots/ --expire-days 30
+```
 
 ### Publishing a release
 

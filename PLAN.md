@@ -1,9 +1,11 @@
-Last updated: 2027-01-01 17:23 UTC
+Last updated: 2027-01-01 18:00 UTC
 
 ## Goal
-Wingman (Torn OC run helper): GCP backend (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
+Wingman (Torn OC run helper): Cloudflare Worker (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
 
 ## Current task
+v1.41 (code 70), branch `audit-fixes` (Jonathan: "fix all" 15 audit findings): undelivered alerts are kept and retried 10 min; FF Scouter lookups run last; sign-out removes the phone; deletion leaves nothing behind; every button has its own tap; key error 16 warns; old Cloud Run server removed; whole-Worker tests in CI; README rewritten; screenshots expire after 30 days (R2 rule). The server part needs `wrangler deploy` with Jonathan's OK.
+
 v1.26 (code 55) published 2027-01-01: Now screen, countdown strip, OC board only on Torn's home page inside the app.
 v1.27 (code 56) published 2027-01-01: Look 1.2.0 stretches Torn's fixed 386px pages to the open Fold's width (home, faction, missions, awards, education, casino, forums; crimes left out on purpose). Tested only on rebuilt layouts, not the real pages: after the update, look at his new fold screenshots (R2 `shots/`) and fix page by page. Still missing: screenshots of items, gym and city on the open Fold.
 v1.28 (code 57): his open-Fold screenshots of 1.27 showed faction with gaps, and items, gym, crimes and travel agency still 386px. Look 1.3.0 is one rule for every page: zoom 1.25, Torn's rows are measured first, then each row fills the width in proportion (crimes and travel agency: only zoom 1.75). Tested on pages redrawn from saved layouts, not the real ones. Saved layouts now include Torn's style rules (`css`), so the next round can be tested on true copies: download `layouts/*-fold.json` from R2 first.

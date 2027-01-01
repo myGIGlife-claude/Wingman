@@ -1,19 +1,18 @@
-// Wingman on Cloudflare Workers: the same routes, headers, status codes and JSON as backend/src/app.ts (Fastify),
-// plus a cron trigger that replaces Cloud Scheduler's POST /tick.
+// Wingman's server on Cloudflare Workers: the routes, and a cron trigger that runs the tick every minute.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
-import { tick, currentModel, type Ctx } from '../../backend/src/tick.ts';
+import { tick, currentModel, type Ctx } from './tick.ts';
 import { DESTS } from '../../backend/src/plan.ts';
 import { encrypt, decrypt, hashToken, newToken } from '../../backend/src/crypto.ts';
 import { checkKey } from '../../backend/src/keycheck.ts';
 import { fetchFFTargets, FFError } from '../../backend/src/ff.ts';
-import { verifyKey, TornError } from './torn.ts';
+import { verifyKey, TornError } from '../../backend/src/torn.ts';
 import { push } from './fcm.ts';
 import { layoutKey, shotKey } from './layout.ts';
 import { sharedYata, warmShared } from './shared.ts';
 import {
-  OWNER, getRelease, addTester, addDevice, getSettings, putSettings, setBought, getState, getUser, putUser, userByTokenHash, deleteUser,
+  OWNER, getRelease, addTester, addDevice, getSettings, putSettings, setBought, getState, getUser, putUser, setBackoff, userByTokenHash, deleteUser,
   listDueUsers, takeTickLease, tooMany, sweepRateLimits, type UserRec,
 } from './store.ts';
 
@@ -92,7 +91,7 @@ async function tickOne(env: Env, uid: string) {
   const t0 = Date.now();
   const r = await budget.run({ n: 0 }, () => tick(c!));
   // tick() has already sent the once-a-day warning; stop spending calls on a broken key for 10 minutes (PUT /key clears it).
-  if (rec && r.note === 'key problem') await putUser({ uid, backoffUntil: Math.floor(Date.now() / 1000) + KEY_BACKOFF_SECS }).catch(() => {});
+  if (rec && r.note === 'key problem') await setBackoff(uid, Math.floor(Date.now() / 1000) + KEY_BACKOFF_SECS).catch(() => {});
   console.log(JSON.stringify({ msg: 'tick', uid, ...r, ms: Date.now() - t0 }));
   return r;
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "wingman",
-  // build.mjs bundles src/index.ts and swaps backend/src/{store,shared,fcm,torn}.ts for the Workers versions in src/.
+  // build.mjs bundles src/index.ts with the shared logic from backend/src.
   "main": "dist/index.js",
   "build": { "command": "node build.mjs", "watch_dir": ["src", "../backend/src"] },
   "compatibility_date": "2026-11-17",

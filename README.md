@@ -37,7 +37,7 @@ Wingman watches your status, your OC timer and foreign shop stock. It tells you 
 - **Live widget** with your name, faction, health, energy, jail and hospital status.
 - **OC timer** that turns green, yellow, then red as your fly window closes.
 - **Fly lock.** The Fly button greys out when a round trip plus a safety buffer (90 minutes by default) no longer fits before your OC. You can't open the travel page from the widget and miss your OC by accident.
-- **Quick buttons** for Fly, Gym, Crimes and Items. Each one opens the right Torn page in Torn PDA.
+- **Quick buttons** for Fly, Gym, Crimes and Items. Each one opens the right Torn page.
 - **Abroad view** with a leave-by timer next to the OC timer, your item's stock and price, how many you can buy (limited by cash, carry capacity and shelf stock), and a **BOUGHT** button.
 - **Restock estimate.** When your item is sold out, Wingman shows a countdown to the likely restock. It learns each item's restock rhythm from the stock changes it sees, so the estimate improves over time.
 - **In-flight view** with a landing countdown and progress bar.
@@ -59,129 +59,81 @@ The code is written to follow these rules, but you are responsible for your own 
 ## How it works
 
 ```
-Cloud Scheduler (every minute) ──► Cloud Run "wingman-backend" ──► api.torn.com  (your key, read-only)
-                                        │  │                    └► yata.yt       (public stock data)
-                                        │  └─ Firestore  (settings, state, history, devices)
+Cloudflare cron (every minute) ──► Worker "wingman" ──► api.torn.com  (your key, read-only)
+                                        │  │         └► yata.yt       (public stock data)
+                                        │  └─ D1 database (settings, state, devices), R2 (app updates)
                                         └─ Firebase Cloud Messaging ──► your phone (widget + alerts)
 
-Widget / notification button ──► opens a Torn page in Torn PDA ──► you tap Torn's own button
+Widget / notification button ──► opens a Torn page in Wingman (or Torn PDA) ──► you tap Torn's own button
 ```
 
-- **backend/** is a small Node/TypeScript service. Every minute it reads your Torn data, works out the next step, and pushes updates only when something changed.
+- **worker/** is the server, on Cloudflare Workers. Every minute it reads your Torn data, works out the next step, and pushes updates only when something changed.
+- **backend/** holds the logic the server uses (planning, alerts, parsers), with its tests.
 - **android/** is the widget, alerts and settings screen.
 - **userscript/** is the optional Torn PDA script.
 - **infra/** has helper scripts for the setup steps below.
 
 ## What you need
 
-- A **Google account** with a billing account (the free tiers cover normal use, see [Cost](#cost)). A card is required to enable billing.
+- A free **Cloudflare account** for the server, and a free **Google account** for Firebase (it delivers the notifications). No billing account is needed.
+- A computer or cloud terminal with **Node.js 22+** and **git**, once, to deploy the server.
 - A **Torn API key** with *Limited Access* (create one at Torn → Settings → API Keys).
-- An **Android phone** (Android 8+). Torn PDA is recommended so buttons open inside it.
-- A **GitHub account**, to build the app. Nothing needs installing on a computer.
+- An **Android phone** (Android 8+).
+- A **GitHub account**, to build the app.
 - Optional: [Torn PDA](https://www.tornpda.com) for the userscript.
-
-You can do the whole setup from a phone using **Google Cloud Shell** (a free terminal in your browser, at [shell.cloud.google.com](https://shell.cloud.google.com)).
 
 ## Setup, step by step
 
 ### 1. Fork the repository
 On GitHub, tap **Fork** on this repository. You will build your own copy of the app from your fork.
 
-### 2. Create a Google Cloud project and turn on billing
-1. Open the [Google Cloud console](https://console.cloud.google.com), tap the project picker, then **New project**. Pick a globally unique ID, for example `wingman-yourname`.
-2. Open **Billing**, then **Link a billing account** for that project.
-3. Strongly recommended: **Billing → Budgets & alerts → Create budget** for $5, with alerts at 50% and 100%.
-
-### 3. Open Cloud Shell and set your variables
-Open [shell.cloud.google.com](https://shell.cloud.google.com), then run (change the first two lines):
-
-```bash
-export PROJECT=wingman-yourname      # the project ID from step 2
-export REGION=us-east1               # pick a region near you
-gcloud config set project $PROJECT
-git clone https://github.com/YOUR-GITHUB-NAME/Wingman.git && cd Wingman
-```
-
-### 4. Turn on the Google services
-
-```bash
-gcloud services enable run.googleapis.com cloudscheduler.googleapis.com firestore.googleapis.com \
-  secretmanager.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com \
-  fcm.googleapis.com firebase.googleapis.com
-gcloud firestore databases create --location=$REGION
-```
-
-### 5. Create the three secrets
-Replace `YOUR_TORN_KEY` with your Limited Access key. The other two are random and are created for you.
-
-```bash
-printf %s "YOUR_TORN_KEY" | gcloud secrets create TORN_API_KEY --data-file=-
-openssl rand -hex 32 | tr -d '\n' | gcloud secrets create APP_SECRET --data-file=-
-openssl rand -hex 32 | tr -d '\n' | gcloud secrets create TICK_SECRET --data-file=-
-```
-
-- `TORN_API_KEY` stays on the server. It never goes in the app.
-- `APP_SECRET` is what the app (and optionally the userscript) uses to talk to your backend.
-- `TICK_SECRET` is what the scheduler uses to trigger a check.
-
-### 6. Give the backend permission to use them
-A new project's default service account has no roles. Grant what the backend and the build need:
-
-```bash
-SA="$(gcloud projects describe $PROJECT --format='value(projectNumber)')-compute@developer.gserviceaccount.com"
-for ROLE in cloudbuild.builds.builder artifactregistry.writer storage.objectViewer logging.logWriter \
-            secretmanager.secretAccessor datastore.user firebasecloudmessaging.admin; do
-  gcloud projects add-iam-policy-binding $PROJECT --member="serviceAccount:$SA" --role="roles/$ROLE" --quiet >/dev/null
-done
-```
-
-### 7. Deploy the backend
-
-```bash
-gcloud run deploy wingman-backend --source backend --region $REGION \
-  --allow-unauthenticated --max-instances 1 --concurrency 1 --timeout 30 --memory 512Mi \
-  --set-secrets "TORN_API_KEY=TORN_API_KEY:latest,APP_SECRET=APP_SECRET:latest,TICK_SECRET=TICK_SECRET:latest"
-```
-
-If it asks to create an Artifact Registry repository, answer `Y`. "Allow unauthenticated" is safe here: every route checks a secret header itself. When it finishes, copy the **Service URL** it prints.
-
-### 8. Start the one-minute check
-
-```bash
-URL="PASTE-THE-SERVICE-URL-HERE"
-TICK="$(gcloud secrets versions access latest --secret=TICK_SECRET)"
-gcloud scheduler jobs create http wingman-tick --location=$REGION --schedule="* * * * *" \
-  --uri="$URL/tick" --http-method=POST --headers="X-Tick-Key=$TICK" --attempt-deadline=30s
-```
-
-Test it. This should print JSON with `"ok":true`:
-
-```bash
-curl -s -X POST -H "X-Tick-Key: $TICK" "$URL/tick"; echo
-```
-
-### 9. Create the Firebase app (for notifications)
-1. Open the [Firebase console](https://console.firebase.google.com), tap **Add project**, and choose **your existing Google Cloud project**.
+### 2. Create the Firebase app (for notifications)
+1. Open the [Firebase console](https://console.firebase.google.com) and tap **Add project**.
 2. Tap **Add app → Android**. The package name must be exactly `com.wingman.app`. Skip the other steps.
 3. In **Project settings → Your apps**, download **google-services.json**.
+4. In **Project settings → Service accounts**, tap **Generate new private key**. Keep this file secret: it lets the server send notifications.
 
-### 10. Build the app on GitHub
+### 3. Deploy the server
+
+```bash
+git clone https://github.com/YOUR-GITHUB-NAME/Wingman.git && cd Wingman/worker && npm ci
+npx wrangler login
+npx wrangler d1 create wingman                      # put the printed id into wrangler.jsonc (database_id)
+npx wrangler d1 execute wingman --remote --file schema.sql
+npx wrangler r2 bucket create wingman-releases      # turn on R2 once in the Cloudflare dashboard first
+npx wrangler deploy                                 # prints the server's address
+```
+
+Then set the secrets. Each command asks for the value:
+
+```bash
+for s in TORN_KEY APP_SECRET TICK_SECRET KEY_ENC_SECRET FCM_SERVICE_ACCOUNT; do npx wrangler secret put $s; done
+```
+
+- `TORN_KEY`: your Limited Access key. It stays on the server.
+- `APP_SECRET`: what the app uses to talk to your server. Make one with `openssl rand -hex 32`.
+- `TICK_SECRET` and `KEY_ENC_SECRET`: two more random values, made the same way. Keep `KEY_ENC_SECRET`: it encrypts other players' keys.
+- `FCM_SERVICE_ACCOUNT`: the private key file from step 2, as one line.
+- Optional: `INVITE_CODE` lets other players sign up with that code. `FFSCOUTER_KEY` is for [the attack list](#the-attack-list).
+
+Open the server's address with `/health` behind it. It should show `{"ok":true}`. More detail is in [worker/README.md](worker/README.md).
+
+### 4. Build the app on GitHub
 1. In your fork, open **Settings → Secrets and variables → Actions → New repository secret**.
-2. Name it `GOOGLE_SERVICES_JSON_B64`. For the value, base64-encode the file you downloaded. In Cloud Shell, upload it (⋮ menu → Upload), then run `base64 -w0 google-services.json`, and paste the output.
-3. Open **Actions → Android → Run workflow**.
-4. When it turns green, open the run, scroll to **Artifacts**, and download **wingman-debug-apk**. Unzip it and install the `.apk` (allow installs from your browser if Android asks).
+2. Name it `GOOGLE_SERVICES_JSON_B64`. For the value, run `base64 -w0 google-services.json` and paste the output.
+3. Put your server's address in `android/app/build.gradle.kts` (`DEFAULT_BACKEND`), or type it in the app in step 5.
+4. Open **Actions → Android → Run workflow**.
+5. When it turns green, open the run, scroll to **Artifacts**, and download **wingman-debug-apk**. Unzip it and install the `.apk` (allow installs from your browser if Android asks).
 
-### 11. Connect the app
+### 5. Connect the app
 1. Open Wingman and allow notifications.
-2. Enter your **Service URL** from step 7.
-3. Enter your **APP_SECRET**. Show it with: `gcloud secrets versions access latest --secret=APP_SECRET`
-4. Tap **Connect and load**. The status line should say "Connected."
-5. Open the **Trip** section and pick your **destination** and **item**. The item list shows each item's current stock and price.
-6. Open **Timing** and set shopping and safety minutes, how many items you can carry, and the fly lock buffer, then tap **Save settings**. Open **Alerts** to choose which alerts you want.
-7. Open **Tools** and tap **Test notification (this phone)**. If nothing appears, see [Troubleshooting](#troubleshooting).
-8. In **Tools**, tap **Battery: set Unrestricted** and set Wingman to **Unrestricted**. On Samsung, also add it to **Never sleeping apps**. Otherwise Android may stop background updates.
+2. Tap the version number seven times to show the connection settings. Enter your server's address and your **APP_SECRET**, then tap **Connect and load**. The status line should say "Connected."
+3. Open the **Trip** section and pick your **destination** and **item**. The item list shows each item's current stock and price.
+4. Open **Timing** and set how long you stay abroad, shopping and safety minutes, and how many items you can carry, then tap **Save settings**. Open **Alerts** to choose which alerts you want.
+5. Open **Tools** and tap **Test notification (this phone)**. If nothing appears, see [Troubleshooting](#troubleshooting).
+6. In **Tools**, tap **Battery: set Unrestricted** and set Wingman to **Unrestricted**. On Samsung, also add it to **Never sleeping apps**. Otherwise Android may stop background updates.
 
-### 12. Add the widgets
+### 6. Add the widgets
 Long-press your home screen, tap **Widgets** and find **Wingman**. There are nine, so use only the ones you want:
 
 | Widget | Shows | Good size |
@@ -200,7 +152,7 @@ Long-press your home screen, tap **Widgets** and find **Wingman**. There are nin
 
 The all-in-one and Dashboard widgets open an editor when you add them (reopen it any time from the app's **Widget layout** button).
 
-### 13. Optional: the Torn PDA userscript
+### 7. Optional: the Torn PDA userscript
 In Torn PDA, add `userscript/wingman.user.js` as a user script. It pre-fills the quantity box on the foreign shop. It never presses Buy. In its ⚙ panel you can enter your service URL and app secret to keep settings in sync with the app.
 
 `userscript/wingman-bazaar.user.js` is a separate script for selling. On Torn's "Add items to your bazaar" page it puts **Fill** and **All** buttons on each item. Both find the lowest price in the places you pick (other players' bazaars from weav3r.dev, the item market, the item value) and take off your undercut in $ or %. A single item listed more than 5% below the next listing is skipped, so one cheap sale doesn't drag your price down. Fill enters every copy except the number you keep; All enters every copy. If a shop in Torn City pays more than that price, it names the shop and what it pays, and needs a second tap to fill anyway. The message links to that shop and, when someone is selling below the shop's price, to that listing. **Shop deals** in the title bar lists every item selling in bazaars for less than a Torn City shop pays; tap one to see the sellers. **Sell to shops** checks your own inventory (Torn's API) and lists what a Torn City shop pays more for than your bazaar would, best total first; tap one to check the live price and get the shop link. Every city shop page has a panel that lists everything to sell there, however you got to the shop, and crosses items off as they go; **Back to my list** (or going back) reopens the full list. Torn PDA's own ✕ always closes its whole browser. On "Manage your Bazaar", **Update prices** reprices everything already listed the same way (about one item a second), shows each old and new price, and leaves alone anything risky: special bonuses, a city shop that pays more, or a price under half of yours or the market value. Nothing is saved until you tap Torn's Save Changes. You do the buying and selling yourself. Change this with the ⚙ Settings link in the page's title bar. You still tap Torn's own button to add the items.
@@ -251,7 +203,7 @@ Your Target list is short. For **every offline player ranked by difficulty**, Wi
 
 1. In Torn, create a **separate API key with Public access only**. Do not use your main key.
 2. Register that key at [ffscouter.com](https://ffscouter.com) (follow their sign-up).
-3. Store it as a secret named `FFSCOUTER_KEY` in your Google project, then redeploy the backend: `printf %s "YOUR_FF_KEY" | gcloud secrets create FFSCOUTER_KEY --data-file=-`, then repeat the deploy command from step 7.
+3. Store it on the server: `cd worker && npx wrangler secret put FFSCOUTER_KEY`. Players who signed up with an invite code enter theirs in the app instead.
 4. In the app, open **Targets**, switch **Use FF Scouter** on and choose the difficulty to show (fair-fight score) (default 2.0; lower means weaker targets).
 
 Wingman asks FF Scouter every two minutes for players at your chosen difficulty and the two steps below it (so you see a mix, easiest first), keeps the ones offline long enough, then looks up each one's public profile through the Torn API to check they can be attacked. The widget list scrolls, so every match is reachable. FF Scouter has its own rate limits and terms. If it is off or the key is missing, the widget falls back to your Target list.
@@ -260,37 +212,37 @@ Tap a row to open that player's attack page. **You press Torn's own Attack butto
 
 ## Troubleshooting
 
-- **"Could not reach backend" in the app.** Check the Service URL has no trailing spaces and the secret is exactly the `APP_SECRET`. Open `URL/state` in a browser; a `401` means the service is reachable.
+- **"Could not reach backend" in the app.** Check the server's address and that the secret is exactly the `APP_SECRET`. Open the address with `/health` behind it in a browser; `{"ok":true}` means the server is reachable.
 - **Widget says SET UP.** The app isn't connected yet, or the first update hasn't arrived. Tap ⟳ on the widget.
 - **No notifications.** Tap **Test notification (this phone)**. If it says notifications are blocked, enable them in Android settings. If the local test works but pushes don't, check the Firebase package name is exactly `com.wingman.app` and your `GOOGLE_SERVICES_JSON_B64` secret is correct, then rebuild the app.
 - **Stock shows "seen 40m ago".** Nobody has reported that shop recently. The data is player-reported, and refresh can't make it newer than the last report.
-- **Torn API key problem alert.** Your key was rejected. Create a new Limited key and update the secret: `printf %s "NEW" | gcloud secrets versions add TORN_API_KEY --data-file=-`, then redeploy (step 7).
-- **Changed a secret or the code.** Redeploy with the step 7 command.
-- **Scheduler returns errors.** In Cloud Shell: `gcloud scheduler jobs run wingman-tick --location=$REGION`, then check **Cloud Run → wingman-backend → Logs**.
+- **Torn API key problem alert.** Your key was rejected or has too little access. Create a new Limited key and run `npx wrangler secret put TORN_KEY` in `worker/`.
+- **Changed the code.** Run `npx wrangler deploy` in `worker/`.
+- **Nothing updates.** In `worker/`, run `npx wrangler tail` and watch a minute go by: each check logs one line.
 
 ## Cost
 
-Everything is designed to fit inside Google's free tiers for one player: about 1,440 backend runs a day, a few thousand database reads and writes, and a handful of push messages. Free-tier limits change, so check the current Google Cloud pricing pages and keep the $5 budget alert on. Wingman makes about two Torn API calls a minute, well under Torn's limit.
+The server is sized for Cloudflare's free plan, for up to about 30 players (see [worker/README.md](worker/README.md)). Notifications through Firebase are free. Free limits change, so check the current pricing pages.
 
 ## Security
 
-- Your Torn API key lives only in Secret Manager on the server. It is never in the app or this repository.
+- Your Torn API key is a secret on the server. The app can also keep a key for its scripts, encrypted on your phone. No key is ever in this repository.
 - The app and the userscript send `APP_SECRET` in a header. With it, someone could change your Wingman settings or send test pushes, but not touch your Torn account.
 - The userscript stores the secret in the page's local storage on torn.com, where other userscripts can read it. Only install userscripts you trust, or skip syncing from the script.
-- To rotate a secret: add a new version, redeploy, and update the app.
+- To change a secret: run `npx wrangler secret put <NAME>` in `worker/` and update the app.
 - Never commit `google-services.json` or any key. This repository's `.gitignore` already excludes them.
 
 ## Develop
 
 ```bash
-cd backend && npm ci && npm test        # Node 22+
+(cd backend && npm ci && npm test)      # Node 24
+(cd worker && npm ci && npm test)       # the whole server against a fake Torn
 cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
 - Planning logic is in `backend/src/plan.ts`, with tests in `plan.test.ts`. The fly lock and OC colors on the phone are tested in `android/app/src/test`.
 - Releases are tagged (`v1.5.1` and so on). The app shows its version on the settings screen.
-- The Cloud Shell commands in the setup steps follow the same sequence the original deployment used, but that deployment was done through Google's APIs, so these exact `gcloud` commands have not been run end to end. If one fails or differs on your account, please open an issue.
-- `infra/` holds the few remaining helper scripts that call Google's APIs (Firebase config, release upload, key backup). They need a service account key. The backend now runs on Cloudflare Workers: see `worker/README.md`.
+- `infra/` holds the few remaining helper scripts that call Google's APIs (Firebase config, key backup), and the ones that publish a release.
 
 ## Credits and disclaimer
 

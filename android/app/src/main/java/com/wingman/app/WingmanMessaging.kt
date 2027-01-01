@@ -5,6 +5,7 @@ import com.google.firebase.messaging.RemoteMessage
 
 class WingmanMessaging : FirebaseMessagingService() {
     override fun onMessageReceived(m: RemoteMessage) {
+        if (Prefs.get(this, "secret").isEmpty()) return // signed out on this phone
         m.data["model"]?.let { json ->
             val facts = Model.parse(json)?.facts ?: return@let
             Prefs.put(this, "model", Model.withLanding(json, Prefs.get(this, "model"))); Prefs.put(this, "model_at", (System.currentTimeMillis() / 1000).toString())

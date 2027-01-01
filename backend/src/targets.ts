@@ -1,3 +1,5 @@
+import { rowFor } from './ffestimate.ts';
+
 // Attack list: offline players that are not too strong and can be attacked right now.
 // Other players' battle stats are private, so "not too strong" means level at most yours plus a margin you choose.
 export interface Target { id: number; name: string; level: number; state: string; until: number | null; lastAction: number; ff?: number | null; bs?: string | null }
@@ -23,3 +25,12 @@ export function pickTargets(list: Target[], o: { myLevel: number; maxAbove: numb
 
 // What the widget gets: the best matches, how many matched, where they came from, and any problem with the source.
 export interface TargetsView { matches: Target[]; total: number; source: 'list' | 'ff'; error?: string }
+
+export function targetsView(cfg: any, st: any, level: number, now: number, ffKey: string): TargetsView | undefined {
+  const o = { myLevel: level, maxAbove: cfg.targetMaxLevelAbove, minOfflineSecs: cfg.targetMinOfflineMin * 60, now, limit: 40 };
+  if (cfg.ffEnabled && ffKey && st.ff) return { ...pickTargets(st.ff.list, { ...o, useFF: true }), source: 'ff', ...(st.ff.error ? { error: st.ff.error } : {}) };
+  if (cfg.ffEnabled && !ffKey) return { matches: [], total: 0, source: 'ff', error: 'FF Scouter key is not set up on the server' };
+  // Without FF Scouter, rows get the fair fight you last got against that player and a floor for their stats (see ffestimate.ts).
+  const mine: number | null = st.ffSeen?.mine ?? null;
+  return st.targets ? { ...pickTargets(st.targets.list.map((x: any) => ({ ...x, ...rowFor(st.ffSeen?.byId?.[x.id], mine) })), o), source: 'list' } : undefined;
+}

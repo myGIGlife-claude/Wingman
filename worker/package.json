@@ -6,12 +6,16 @@
     "build": "node build.mjs",
     "dev": "wrangler dev --local --test-scheduled",
     "db:local": "wrangler d1 execute wingman --local --file schema.sql",
-    "test": "npx -y node@24 --test \"test/*.test.ts\"",
+    "test": "node build.mjs --node && npx -y node@24 --test \"test/*.test.*\"",
     "typecheck": "wrangler types && tsc --noEmit"
   },
   "devDependencies": {
+    "@types/node": "^24.19.5",
     "esbuild": "0.28.2",
     "typescript": "5.9.3",
     "wrangler": "^4.176.0"
+  },
+  "overrides": {
+    "ws": "8.23.4"
   }
 }
