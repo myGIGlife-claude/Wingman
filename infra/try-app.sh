@@ -28,7 +28,9 @@ tap Next; see "Someone else made this script"; shot 3-confirm
 tap Add; see "Tap for more"; shot 4-added
 tap "Check for updates"; sleep 4; shot 5-checked
 tap "Torn Addiction Watch + Rehab Advisor"; see "Torn key for this script"; shot 6-details
-tap Close; adb shell input keyevent BACK; sleep 6; shot 7-torn
+tap Close; adb shell am start -W -n com.wingman.app/.TornActivity --activity-clear-top >/dev/null; sleep 6
+[ -n "$(spot "Try again")" ] && { echo "Torn did not load (the emulator's network starts late)"; tap "Try again"; sleep 8; }
+shot 7-torn
 adb forward tcp:9333 "localabstract:webview_devtools_remote_$(adb shell pidof com.wingman.app | tr -d '\r')" >/dev/null
 node infra/try-page.mjs $(adb shell wm size | grep -q 1812 && echo fold || echo phone) || fail "page bridge"
 # Fold and unfold while the app runs, with the Torn screen in front.

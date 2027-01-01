@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Look
 // @namespace    wingman.torn
-// @version      1.9.0
+// @version      1.9.1
 // @description  Makes Torn's pages fit phones and open folding phones. Changes only how a page looks.
 // @match        https://www.torn.com/*
 // @run-at       document-end
@@ -12,6 +12,8 @@
   'use strict';
   const style = document.createElement('style');
   style.textContent = `
+/* Newspaper and bounties: the same letters as every other page. */
+.newspaper-wrap,.bounties-wrap,.bounties-wrap li{font-family:Arial,sans-serif!important}
 @media (max-width:1000px){
 /* Every page: the last lines stay clear of the chat buttons, and the menu names stop running into each other. */
 .content-wrapper{padding-bottom:56px!important}
