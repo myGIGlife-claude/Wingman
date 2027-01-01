@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Look
 // @namespace    wingman.torn
-// @version      1.8.0
+// @version      1.8.1
 // @description  Makes Torn's pages fit phones and open folding phones. Changes only how a page looks.
 // @match        https://www.torn.com/*
 // @run-at       document-end
@@ -68,6 +68,12 @@
 .wml-app [class*="areas-mobile___"],.wml-app [class*="areas-mobile___"]>div,.wml-app [class*="areas-mobile___"] .swiper-container{height:auto!important;overflow:visible!important}
 .wml-app [class*="areas-mobile___"] [class*="swiper-button___"]{display:none!important}
 .wml-app [class*="areas-mobile___"] .swiper-wrapper{display:grid!important;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px 0;width:auto!important;height:auto!important;padding:0 4px;box-sizing:border-box;transform:none!important}
+/* While flying or in the hospital Torn shows fewer links: still two even rows. */
+.wml-app [class*="areas-mobile___"] .swiper-wrapper:not(:has(>:nth-child(21))){grid-template-columns:repeat(10,minmax(0,1fr))}
+.wml-app [class*="areas-mobile___"] .swiper-wrapper:not(:has(>:nth-child(17))){grid-template-columns:repeat(8,minmax(0,1fr))}
+.wml-app [class*="areas-mobile___"] .swiper-wrapper:not(:has(>:nth-child(15))){grid-template-columns:repeat(7,minmax(0,1fr))}
+/* The dark swipe fade of the status icons would lie on the chain bar; swiping still works. */
+.wml-app [class*="user-information-mobile___"] [class*="swiperButton___"]{display:none!important}
 .wml-app [class*="areas-mobile___"] .swiper-slide{width:auto!important;height:38px!important;margin:0!important;background:#2b2923}
 .wml-app [class*="areas-mobile___"] [class*="area-mobile___"]{display:block!important;width:100%!important;height:38px!important;margin:0!important;padding:0!important}
 .wml-app [class*="areas-mobile___"] [class*="area-mobile___"][class*="active___"]{background:#121210!important;box-shadow:inset 0 -3px #ffb627}

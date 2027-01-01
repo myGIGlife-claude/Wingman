@@ -1,4 +1,4 @@
-Last updated: 2027-01-01 14:24 UTC
+Last updated: 2027-01-01 14:49 UTC
 
 ## Goal
 Wingman (Torn OC run helper): GCP backend (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
@@ -7,7 +7,11 @@ Wingman (Torn OC run helper): GCP backend (tick every minute) + Android widget/F
 v1.26 (code 55) published 2027-01-01: Now screen, countdown strip, OC board only on Torn's home page inside the app.
 v1.27 (code 56) published 2027-01-01: Look 1.2.0 stretches Torn's fixed 386px pages to the open Fold's width (home, faction, missions, awards, education, casino, forums; crimes left out on purpose). Tested only on rebuilt layouts, not the real pages: after the update, look at his new fold screenshots (R2 `shots/`) and fix page by page. Still missing: screenshots of items, gym and city on the open Fold.
 v1.28 (code 57): his open-Fold screenshots of 1.27 showed faction with gaps, and items, gym, crimes and travel agency still 386px. Look 1.3.0 is one rule for every page: zoom 1.25, Torn's rows are measured first, then each row fills the width in proportion (crimes and travel agency: only zoom 1.75). Tested on pages redrawn from saved layouts, not the real ones. Saved layouts now include Torn's style rules (`css`), so the next round can be tested on true copies: download `layouts/*-fold.json` from R2 first.
-v1.37 (code 66), not published yet: Android's installer no longer stays in the recent apps as an empty black card after an update (reproduced and fix tried on an emulator). The update to 1.37 itself still leaves it once, since 1.36 starts it.
+v1.38 (code 67), not published yet (Jonathan asked): "How long you want to stay abroad" in Wingman settings, Timing (30 min to 5 h, default 3 h; kept on the phone as `stay_min`, the server gets the matching `flyBufferMin`). It moves the travel lock, the Now screen and the widgets' lock. After landing, Now and the yellow bar count down the stay, or the last moment for the OC when that is sooner. Landing time is kept from the flight (`Model.withLanding`), else take-off + flight time: check on his next landing. Closed phone: 14 links while flying are 7 + 7, no dark fade on the chain bar.
+
+Next, closed phone, still gray: flight time box and speech bubble on Travel, Recruit Citizens tabs, Forgery, Missions text. Not seen yet: Gym, profile.
+
+v1.37 (code 66) published 2027-01-01: Android's installer no longer stays in the recent apps as an empty black card after an update (reproduced and fix tried on an emulator). The update to 1.37 itself still leaves it once, since 1.36 starts it.
 
 v1.36 (code 65) published 2027-01-01: closed phone, Torn's links in two rows of 12 icons without names (Jonathan: stack them like the Items categories); flat Faction tabs and war banner, Stocks rows, shop text and Torn's buttons. Checked on redrawn saved pages; look at his next screenshots. Next: crimes inner pages (Forgery is still gray), Missions text, gym, profile.
 

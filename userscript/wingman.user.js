@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman
 // @namespace    ocrp.torn
-// @version      1.3.1
+// @version      1.4.0
 // @description  Torn PDA helper: OC countdown, "does a trip fit before my OC?" check, foreign stock watch with restock alarm, and a home checklist (Xanax, gym, crimes). Reads the API only. Every game action stays your tap.
 // @match        https://www.torn.com/*
 // @grant        GM_xmlhttpRequest
@@ -130,10 +130,14 @@
     return { known: true, ready: oc.ready_at, name: oc.name, status: oc.status, label: `${oc.name || 'OC'} · ${oc.status || ''}` };
   }
 
-  // The Travel button: there, 3 hours abroad (you may fall asleep) and back, with at least 30 minutes left before the OC.
-  const STAY = 3 * 3600, SPARE = 30 * 60, TIGHT = 60 * 60;
-  function tripCheck(oneWay, now, ready) {
-    const back = now + oneWay * 2 + STAY, spare = ready - back;
+  // The Travel button: there, the time you want to stay (set in the Wingman app, else 3 hours) and back, with at least 30 minutes left before the OC.
+  const STAY = (typeof window !== 'undefined' && Number(window.WingmanStay)) || 3 * 3600, SPARE = 30 * 60, TIGHT = 60 * 60;
+  function stayWords(s) {
+    const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60);
+    return [h && `${h} hour${h === 1 ? '' : 's'}`, m && `${m} minutes`].filter(Boolean).join(' ');
+  }
+  function tripCheck(oneWay, now, ready, stay = STAY) {
+    const back = now + oneWay * 2 + stay, spare = ready - back;
     return { state: spare < SPARE ? 'no' : spare < TIGHT ? 'tight' : 'ok', back, spare };
   }
   // "You will reach your destination in around 2 hours and 29 minutes."
@@ -219,7 +223,7 @@
 
   // Export the pure parts for testing outside the browser.
   if (typeof module === 'object' && module.exports) {
-    module.exports = { tripCheck, flightTime, computePlan, ocInfo, destFromText, flightSecs, fmtDur, hms, DESTS, METHODS, DEFAULTS };
+    module.exports = { tripCheck, stayWords, flightTime, computePlan, ocInfo, destFromText, flightSecs, fmtDur, hms, DESTS, METHODS, DEFAULTS };
   }
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (window.__ocrpLoaded) return;
@@ -876,8 +880,8 @@
     if (!c && !unknown || c && c.state === 'ok') { tripNote.remove(); return; }
     if (c && c.state === 'no' && !button.hasAttribute('data-ocrp-locked')) { button.setAttribute('data-ocrp-locked', ''); button.setAttribute('aria-disabled', 'true'); }
     const words = unknown ? 'Wingman can\'t see when your OC starts, so it can\'t check this trip.'
-      : c.state === 'no' ? `Travel is locked. With 3 hours abroad you would be back at ${clock(c.back)}, and your OC starts at ${clock(ready)}. You need at least 30 minutes to spare.`
-        : `Extremely tight. Watch your time abroad: with 3 hours there you are back at ${clock(c.back)}, only ${fmtDur(c.spare).replace(/ \d+s$/, '')} before your OC at ${clock(ready)}.`;
+      : c.state === 'no' ? `Travel is locked. With ${stayWords(STAY)} abroad you would be back at ${clock(c.back)}, and your OC starts at ${clock(ready)}. You need at least 30 minutes to spare.`
+        : `Extremely tight. Watch your time abroad: with ${stayWords(STAY)} there you are back at ${clock(c.back)}, only ${fmtDur(c.spare).replace(/ \d+s$/, '')} before your OC at ${clock(ready)}.`;
     if (tripNote.textContent !== words) tripNote.textContent = words;
     tripNote.dataset.state = unknown ? 'unknown' : c.state;
     if (root.nextSibling !== tripNote) root.after(tripNote);

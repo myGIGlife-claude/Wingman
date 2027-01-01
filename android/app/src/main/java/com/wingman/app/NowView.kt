@@ -34,6 +34,7 @@ class NowView(c: Context, private val act: Act) : ScrollView(c) {
     private var flaps: Flaps? = null
     private var drawn = ""
     private var read = ""; private var facts: JSONObject? = null
+    private var stay = 0L
     private var updateButton: TextView? = null
     // What the Update button says while it downloads. Kept here, so a redraw in between does not reset it.
     var updateText = "Update"
@@ -63,7 +64,7 @@ class NowView(c: Context, private val act: Act) : ScrollView(c) {
     // Redraws only when something changed, so scrolling and taps are never interrupted. offline = the last try to reach the server failed.
     fun show(model: String, at: Long, offline: Boolean, signedIn: Boolean, update: Update.Info?, wide: Boolean) {
         val now = System.currentTimeMillis() / 1000
-        if (model != read) { read = model; facts = Model.parse(model)?.facts }
+        if (model != read || stay != Model.staySecs) { read = model; stay = Model.staySecs; facts = Model.parse(model)?.facts }
         val f = facts
         val old = offline && now - at > 300 // pushes also keep it fresh, so one failed try alone is no reason to worry anyone
         val mv = when {

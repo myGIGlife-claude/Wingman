@@ -48,6 +48,7 @@ now() { # name, minutes since the last update, facts
   adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.wingman.app/.MainActivity >/dev/null; sleep 4; shot "now-$1"; }
 now fly 0 '{"phase":"home","next":"fly","flyOkUntil":4470,"ocReadyAt":36000}'; see "Fly to Japan"; see "Coming up"; adb shell input swipe 400 1500 400 300; sleep 1; shot now-bottom
 now buy 0 '{"phase":"abroad","leaveBy":2290,"buyMax":29}'; see "Buy 29 Counterfeit Manga"; see "I bought it"
+now stay 0 '{"phase":"abroad","landedAt":-3600,"leaveBy":30000,"ocReadyAt":40000,"buyMax":29}'; see "You can stay in Japan for"
 now leave 0 '{"phase":"abroad","leaveBy":250,"buyMax":29}'; see "Fly home now"
 now oc 0 '{"phase":"home","ocNow":true}'; see "Your OC is ready"
 now hospital 0 '{"phase":"hospital","hospitalUntil":1400,"ocReadyAt":28800}'; see "You are in hospital"
@@ -56,6 +57,7 @@ now strip 0 '{"phase":"home","next":"fly","flyOkUntil":4470,"ocReadyAt":36000}'
 tap "Open travel page"; see "Fly within"; sleep 5; shot now-strip
 tap "Fly within. Open the Now screen"; see "Your next move"
 tap Menu; see "Torn home"; tap "Wingman settings"; see "Read-only Torn helper"
+tap TIMING; see "HOW LONG YOU WANT TO STAY ABROAD"; shot stay-setting; tap "3 hours  ▾"; see "5 hours"; see "30 minutes"; shot stay-list; adb shell input keyevent BACK
 adb logcat -d -b crash | grep -A12 "Process: com.wingman" && fail "the app crashed"
 adb logcat -d -b events | grep -E "am_anr.*com\.wingman" && fail "the app froze"
 echo "$fails problem(s)"; exit $((fails > 0))
