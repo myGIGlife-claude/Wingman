@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Look
 // @namespace    wingman.torn
-// @version      1.5.1
+// @version      1.6.0
 // @description  Makes Torn's pages fit phones and open folding phones. Changes only how a page looks.
 // @match        https://www.torn.com/*
 // @run-at       document-end
@@ -52,6 +52,32 @@
 .wml-wide [data-wml-w]{width:var(--wml-w)!important;max-width:none!important}
 /* Pages with a map or a game measure themselves: only larger, in Torn's own proportions. */
 #mainContainer .content-wrapper.wml-zoom{zoom:1.75}
+}
+/* The Wingman app on a closed phone: one flat, warm surface instead of Torn's gray gradients, a shorter header, bigger numbers. */
+@media (max-width:600px){
+.wml-app body.dark-mode{background-color:#121210!important;--default-bg-panel-color:#1f1e1a;--default-bg-panel-active-color:#2b2923;--panel-bg-color:#1f1e1a;--bg-gray-e8-color:#2b2923;--default-panel-divider-outer-side-color:#121210;--default-panel-divider-inner-side-color:transparent;--panel-divider-outer-side-color:#121210;--panel-border-bottom-color:#2b2923;--divider-dark-color:#121210;--items-cont-description-bg-color:#191815;--items-cont-description-border-top-color:#2b2923;
+--title-black-gradient:#2b2923;--title-black-linear-gradient:#2b2923;--default-panel-gradient:#2b2923;--default-panel-active-gradient:#3a372e;--title-gray-gradient:#3a372e;--tutorial-title-gradient:#2b2923;--tabs-bg-gradient:#2b2923;--tabs-active-bg-gradient:#1f1e1a;--tabs-dark-active-bg-gradient:#1f1e1a;--tabs-black-bg-gradient:#2b2923;--tabs-black-active-bg-gradient:#1f1e1a;--tabs-border-top-color:transparent;--tabs-border-bottom-color:#121210;
+--default-divider-right-linear-gradient:none;--default-divider-left-linear-gradient:none;--title-text-shadow:none;--tabs-text-shadow:none;--input-background-color:#121210;--input-border-color:#3a372e;--sidebar-bars-divider-color:transparent}
+/* Header: no news line, flat bars. */
+.wml-app .header-wrapper-bottom{display:none!important}
+.wml-app .header-wrapper-top{background:#121210!important}
+.wml-app #sidebarroot [class*="areas-mobile___"]{background:#121210!important;border:0!important;box-shadow:none!important}
+.wml-app [class*="area-mobile___"] [class*="mobileLink___"]>span:last-child{text-transform:capitalize!important}
+.wml-app #sidebarroot [class*="user-information-mobile___"]:not(.in-hospital,.in-jail){background:#121210!important}
+.wml-app [class*="bars-mobile___"]{display:flex!important;gap:6px;height:34px!important;padding:0 12px!important}
+.wml-app [class*="bars-mobile___"]>*{display:block!important;flex:1 1 auto;min-width:0!important;padding:0!important}
+.wml-app [class*="bars-mobile___"] [class*="bar-value___"]{font:bold 12px/18px Arial,sans-serif!important;letter-spacing:-.3px;white-space:nowrap;overflow:visible!important}
+.wml-app [class*="bars-mobile___"] [class*="bar-stats___"]{overflow:visible!important}
+.wml-app [class*="bars-mobile___"] [class*="progress___"]{height:5px!important;border-radius:3px;overflow:hidden}
+/* Page title: readable, and no empty band above it. */
+.wml-app .content-wrapper{margin-top:4px!important}
+.wml-app :is(.content-title>h4,[class*="titleContainer___"] h4,.crimes-app-header h4){font-size:19px!important;color:#ede7d3!important}
+.wml-app :is(hr.page-head-delimiter,[class*="appHeaderWrapper___"] hr){visibility:hidden}
+.wml-app .crimes-hub-crime [class*="crimeDetails___"]{background:#1f1e1a!important}
+/* Softer corners on every panel. */
+.wml-app :is(.top-round,.title-black.top-round,[class*="eventsListWrapper___"]>header){border-radius:10px 10px 0 0!important}
+.wml-app .bottom-round{border-radius:0 0 10px 10px!important}
+.wml-app .border-round{border-radius:10px!important}
 }
 /* The Wingman app on an open Fold: Torn's full page (1003px or a little more), with the space at the sides given to Torn's links. The app makes all words 20% larger. */
 @media (min-width:1001px) and (max-width:1060px){
