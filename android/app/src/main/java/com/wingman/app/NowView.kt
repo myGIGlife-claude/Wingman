@@ -36,7 +36,7 @@ class NowView(c: Context, private val act: Act) : ScrollView(c) {
     var move: Move? = null
         private set
 
-    init { setBackgroundColor(DARK); isFillViewport = true }
+    init { setBackgroundColor(DARK) }
 
     private fun text(t: String, size: Float, color: Int, face: android.graphics.Typeface = regular) = TextView(context).apply { text = t; textSize = size; setTextColor(color); typeface = face; includeFontPadding = false }
     private fun shape(fill: Int, r: Int, line: Int = 0) = GradientDrawable().apply { setColor(fill); cornerRadius = dp(r).toFloat(); if (line != 0) setStroke(dp(1), line) }
