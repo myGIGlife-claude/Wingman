@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Targets
 // @namespace    ocrp.torn
-// @version      1.1.0
+// @version      1.2.0
 // @description  Torn PDA: fair fight numbers next to player names, a bounty finder with a watch list for people leaving hospital, and hospital countdowns, sorting and filters on the war page. Never attacks for you.
 // @match        https://www.torn.com/*
 // @grant        none
@@ -226,7 +226,7 @@
 
   function openSettings() {
     const typed = el('input', { type: 'password', autocomplete: 'off', placeholder: '16 letters and numbers', value: cfg.ffKey === 'pda' ? '' : cfg.ffKey });
-    const message = el('p', { textContent: cfg.ffKey === 'pda' ? 'Using your Torn PDA key.' : cfg.ffKey ? 'Using the key below.' : 'Not set up yet.' });
+    const message = el('p', { textContent: cfg.ffKey === 'pda' ? 'Using the Torn key saved in the app.' : cfg.ffKey ? 'Using the key below.' : 'Not set up yet.' });
     message.setAttribute('role', 'status');
     const use = key => {
       set({ ffKey: key });
@@ -238,7 +238,7 @@
       el('h2', { textContent: 'Wingman Targets settings' }),
       el('p', { textContent: 'Fair fight numbers come from ffscouter.com. It needs a Torn key that you registered there. The key you choose is sent to that site.' }),
       message,
-      button('Use my Torn PDA key', () => use('pda')),
+      button('Use the Torn key saved in the app', () => use('pda')),
       field('Or paste the key you registered', typed),
       button('Save this key', () => { const k = typed.value.trim(); if (/^[A-Za-z0-9]{16}$/.test(k)) use(k); else message.textContent = 'A Torn key is exactly 16 letters and numbers.'; }),
       button('Turn off', () => { typed.value = ''; use(''); }, { className: 'wmtg-quiet' }),
@@ -282,9 +282,11 @@
   function drawLine() {
     const q = new URLSearchParams(location.search);
     const id = Number(page === 'profiles' ? q.get('XID') : sid === 'attack' ? q.get('user2ID') : 0);
-    const title = id && document.querySelector('.content-wrapper h4, h4');
+    // A list of people says why it has no numbers, instead of staying silent.
+    const silent = !id && NAMES_ON && (!cfg.ffKey || ffError) && document.querySelector('.content-wrapper :is(.users-list, .user-info-list-wrap) a[href*="profiles.php?XID="]');
+    const title = (id || silent) && document.querySelector('.content-wrapper h4, h4');
     if (!title) { line.remove(); return; }
-    needStats([id]);
+    if (id) needStats([id]);
     const s = stats[id];
     const words = !cfg.ffKey ? 'Fair fight numbers are off.' : s && s.ff ? [levelOf(s.ff).text, s.at && ageText(now() - s.at)].filter(Boolean).join(' · ') : s ? 'FF Scouter has no numbers for this player.' : ffError || 'Loading fair fight…';
     const state = JSON.stringify([id, words, s, cfg.ffKey !== '']);

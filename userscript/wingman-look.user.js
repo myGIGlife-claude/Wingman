@@ -19,7 +19,10 @@
 /* Lists of people: plain names instead of banners. */
 :is(.users-list,.user-info-list-wrap) .honor-text-wrap{width:auto!important;height:auto!important;background:none!important}
 :is(.users-list,.user-info-list-wrap) .honor-text-wrap :is(img,.honor-text-svg){display:none!important}
-:is(.users-list,.user-info-list-wrap) .honor-text-wrap .honor-text:not(.honor-text-svg){position:static!important;width:auto!important;color:#74c0fc!important;font:bold 14px/20px Arial,sans-serif!important;letter-spacing:0!important;text-shadow:none!important;text-transform:none!important}
+:is(.users-list,.user-info-list-wrap) .honor-text-wrap .honor-text:not(.honor-text-svg){position:static!important;width:auto!important;color:#74c0fc!important;font:bold 14px/20px Arial,sans-serif!important;letter-spacing:0!important;text-shadow:none!important;text-transform:none!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* The fair fight number stands after the name, large enough to read. */
+:is(.users-list,.user-info-list-wrap) .honor-text-wrap[data-wmtg-ff]{display:inline-flex!important;align-items:center;gap:8px;max-width:100%}
+:is(.users-list,.user-info-list-wrap) .honor-text-wrap[data-wmtg-ff]::after{position:static;flex:none;padding:2px 6px;font-size:13px;line-height:16px;border-radius:3px}
 :is(.users-list,.user-info-list-wrap) .user.name{box-sizing:border-box;padding-left:10px!important;text-align:left!important}
 .user-info-list-wrap .user-name{text-align:left!important}
 }
@@ -41,8 +44,8 @@
 .travel-people .left-side .level{order:1;flex:none;width:52px!important}
 .travel-people .left-side .level::before{content:'Lv '}
 .travel-people .right-side{display:flex;flex:none;width:auto!important}
-.travel-people .right-side .status{width:128px!important}
-.travel-people .right-side .attack{width:72px!important}
+.travel-people .right-side .status{width:112px!important}
+.travel-people .right-side .attack{width:64px!important}
 .travel-people .center-side-bottom{flex:none;width:190px!important;border:0!important}
 }`;
   document.head.append(style);
