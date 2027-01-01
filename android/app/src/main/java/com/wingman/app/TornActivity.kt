@@ -138,12 +138,13 @@ class TornActivity : Activity() {
         override fun retry() { asked = 0; say("Trying again…"); drawNow() }
         override fun bought() { say("Marking bought…"); net.execute { val ok = Api.call(this@TornActivity, "POST", "/bought") != null && Api.refresh(this@TornActivity, true); runOnUiThread { if (!isDestroyed) say(if (ok) "Marked as bought" else "Could not save that. Check your connection and try again.") } } }
         override fun later() { update?.let { Prefs.put(this@TornActivity, "update_later", "${it.code}") }; update = null; drawNow(); say("You can update later from Menu, Wingman settings") }
-        override fun update(b: TextView) {
+        override fun update() {
             val u = update ?: return
-            b.isEnabled = false; b.text = "Starting…"
+            if (now.updateText != "Update") return // already downloading
+            now.updateText = "Starting…"
             net.execute {
-                val f = Update.download(this@TornActivity, u) { p -> runOnUiThread { b.text = "$p%" } }
-                runOnUiThread { if (!isDestroyed) { b.isEnabled = true; b.text = "Update"; if (f == null) say(Update.lastFailure.ifEmpty { "Download failed. Try again." }) else Update.install(this@TornActivity, f) } }
+                val f = Update.download(this@TornActivity, u) { p -> runOnUiThread { now.updateText = "$p%" } }
+                runOnUiThread { if (!isDestroyed) { now.updateText = "Update"; if (f == null) say(Update.lastFailure.ifEmpty { "Download failed. Try again." }) else Update.install(this@TornActivity, f) } }
             }
         }
     }

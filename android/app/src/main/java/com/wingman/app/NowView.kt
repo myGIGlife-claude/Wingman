@@ -25,7 +25,7 @@ private val SOFT = Color.parseColor("#BBB39B")
 // The Now screen: one colored field with the next move and a flip-board time, then the bars, what is coming up, and shortcuts.
 // It draws the model the widgets use. The player taps every action; a button only opens a Torn page.
 class NowView(c: Context, private val act: Act) : ScrollView(c) {
-    interface Act { fun open(url: String); fun setUp(); fun retry(); fun bought(); fun update(b: TextView); fun later() }
+    interface Act { fun open(url: String); fun setUp(); fun retry(); fun bought(); fun update(); fun later() }
 
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     private val regular = resources.getFont(R.font.barlow); private val semi = resources.getFont(R.font.barlow_semibold)
@@ -33,6 +33,11 @@ class NowView(c: Context, private val act: Act) : ScrollView(c) {
     private val clocks = mutableListOf<Pair<Ticker, Long>>()
     private var flaps: Flaps? = null
     private var drawn = ""
+    private var read = ""; private var facts: JSONObject? = null
+    private var updateButton: TextView? = null
+    // What the Update button says while it downloads. Kept here, so a redraw in between does not reset it.
+    var updateText = "Update"
+        set(v) { field = v; updateButton?.text = v }
     var move: Move? = null
         private set
 
@@ -58,7 +63,8 @@ class NowView(c: Context, private val act: Act) : ScrollView(c) {
     // Redraws only when something changed, so scrolling and taps are never interrupted. offline = the last try to reach the server failed.
     fun show(model: String, at: Long, offline: Boolean, signedIn: Boolean, update: Update.Info?, wide: Boolean) {
         val now = System.currentTimeMillis() / 1000
-        val f = Model.parse(model)?.facts
+        if (model != read) { read = model; facts = Model.parse(model)?.facts }
+        val f = facts
         val old = offline && now - at > 300 // pushes also keep it fresh, so one failed try alone is no reason to worry anyone
         val mv = when {
             !signedIn -> Move("Set up Wingman", "Sign in once and Wingman shows your next move here, with the time you have left.", "Set up Wingman", AMBER, word = "GO", button = "Sign in", url = "")
@@ -156,7 +162,7 @@ class NowView(c: Context, private val act: Act) : ScrollView(c) {
             if (u.notes.isNotEmpty()) addView(text(u.notes, 15f, SOFT).apply { setPadding(0, dp(4), 0, 0); maxLines = 4; ellipsize = android.text.TextUtils.TruncateAt.END })
             addView(LinearLayout(context).apply {
                 setPadding(0, dp(10), 0, 0)
-                addView(button("Update", AMBER, DARK) { act.update(it) }, -2, -2); addView(button("Later", Color.TRANSPARENT, AMBER) { act.later() }, -2, -2)
+                addView(button(updateText, AMBER, DARK) { act.update() }.also { updateButton = it }, -2, -2); addView(button("Later", Color.TRANSPARENT, AMBER) { act.later() }, -2, -2)
             })
         }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
     }
