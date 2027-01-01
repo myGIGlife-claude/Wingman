@@ -240,7 +240,7 @@ class TornActivity : Activity() {
     }
 
     private fun nameKey(old: String, title: String, done: (String) -> Unit) {
-        val f = EditText(this).apply { setText(old); hint = "Short name"; isSingleLine = true; filters = arrayOf(android.text.InputFilter.LengthFilter(12)) }
+        val f = EditText(this).apply { setText(old); setSelection(old.length); hint = "Short name"; isSingleLine = true; filters = arrayOf(android.text.InputFilter.LengthFilter(12)) }
         val d = AlertDialog.Builder(this).setTitle(title).setView(f).setPositiveButton("Save", null).setNegativeButton("Cancel", null).show()
         d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { val n = f.text.toString().trim(); if (n.isEmpty()) f.error = "Type a name" else { d.dismiss(); done(n) } }
     }
