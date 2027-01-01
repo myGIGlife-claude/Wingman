@@ -217,6 +217,8 @@ In Torn PDA, add `userscript/wingman.user.js` as a user script. It pre-fills the
 
 `userscript/wingman-company.user.js` (Wingman Company) adds a Fill button to your company's stock page. One tap types the order amounts so the free storage is used up and everything you sell runs out on the same day, going by yesterday's sales and what is in stock. You check the amounts and order yourself. On the employees page, every row says how long ago that person was active (yellow after a day, red after two), with the ones away listed at the top.
 
+`userscript/wingman-city.user.js` (Wingman City Items) highlights the items lying on your city map and shows how many there are and what they are worth together. **Show list** names each one with its market value. You pick them up yourself.
+
 ## Using it
 
 | You see | It means | What you do |

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman
 // @namespace    ocrp.torn
-// @version      1.3.0
+// @version      1.3.1
 // @description  Torn PDA helper: OC countdown, "does a trip fit before my OC?" check, foreign stock watch with restock alarm, and a home checklist (Xanax, gym, crimes). Reads the API only. Every game action stays your tap.
 // @match        https://www.torn.com/*
 // @grant        GM_xmlhttpRequest
@@ -799,7 +799,7 @@
         const val = node.nodeValue;
         if (!val || val.length > 200 || !test(val)) continue;
         const pe = node.parentElement;
-        if (!pe || pe.closest('#ocrp-root, script, style, noscript, title')) continue;
+        if (!pe || pe.closest('#ocrp-root, #chatRoot, dialog, section[class^="wm"], script, style, noscript, title')) continue;
         let row = pe.closest('li, tr, button, a, label, [role="row"], [role="button"]') || pe;
         if ((row.textContent || '').length > 500) row = pe;
         row.classList.add('ocrp-hl');
