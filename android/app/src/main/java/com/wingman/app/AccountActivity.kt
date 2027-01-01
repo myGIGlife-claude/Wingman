@@ -2,8 +2,6 @@ package com.wingman.app
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.graphics.Color
-import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputType
 import android.widget.*
@@ -24,39 +22,33 @@ class AccountActivity : Activity() {
         status.announceForAccessibility(t)
     }
 
-    private fun txt(t: String, c: Int, size: Float, bold: Boolean = false) = TextView(this).apply {
-        text = t; setTextColor(c); textSize = size; typeface = if (bold) Typeface.create(Typeface.MONOSPACE, Typeface.BOLD) else Typeface.MONOSPACE
-    }
-    private fun field(hint: String, secret: Boolean = false) = EditText(this).apply {
-        setHint(hint); setHintTextColor(DIM); setTextColor(PAPER); typeface = Typeface.MONOSPACE; setSingleLine(); textSize = 15f
+    private fun txt(t: String, c: Int, size: Float, bold: Boolean = false) = Ui.text(this, t, size, c, bold)
+    private fun field(hint: String, secret: Boolean = false) = Ui.box(EditText(this)).apply {
+        setHint(hint); setSingleLine()
         if (secret) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
     }
-    private fun button(t: String, primary: Boolean, click: () -> Unit) = Button(this).apply {
-        text = t.uppercase(); typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); textSize = 13f; letterSpacing = 0.08f
-        setTextColor(if (primary) Color.parseColor("#0E0E0C") else AMBER); setBackgroundResource(if (primary) R.drawable.btn_amber else R.drawable.btn_ghost_amber)
-        setOnClickListener { click() }
-    }.also { col.addView(it, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) }) }
-    private fun label(t: String) = col.addView(txt(t.uppercase(), DIM, 13f).apply { tag = "label"; letterSpacing = 0.08f; setPadding(0, dp(14), 0, dp(4)) })
+    private fun button(t: String, primary: Boolean, click: () -> Unit) = Ui.button(this, t, primary) { click() }.also { col.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }) }
+    private fun label(t: String) = col.addView(txt(t, PAPER, 16f, true).apply { tag = "label"; setPadding(0, dp(16), 0, dp(6)) })
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(24)) }
-        setContentView(ScrollView(this).apply { setBackgroundColor(Color.parseColor("#0E0E0C")); addView(col); Ui.fitSystemBars(this) })
+        col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(16), dp(20), dp(24)) }
+        Ui.page(this, col)
         draw()
     }
 
     private fun draw() {
         col.removeAllViews()
-        col.addView(txt("ACCOUNT", AMBER, 24f, true).apply { letterSpacing = 0.1f })
-        status = txt("", DIM, 13f).apply { setPadding(0, dp(8), 0, 0) }; col.addView(status)
+        col.addView(Ui.title(this, "Account"))
+        status = txt("", DIM, 15f).apply { setPadding(0, dp(8), 0, 0) }; col.addView(status)
         report = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(8), 0, 0) }
         if (Prefs.get(this, "secret").isEmpty()) signedOut() else { say("Loading…"); bg { loadMe() } }
     }
 
     // ---- Not signed in: invite code and Torn key ----
     private fun signedOut() {
-        col.addView(txt("Create an account to use Wingman. You need an invite code and a Torn API key.", DIM, 13f).apply { setPadding(0, dp(6), 0, 0) })
-        col.addView(txt("Which key? Make a Limited Access key in Torn (Settings, API Keys). Wingman only reads your data. Full access is not needed and is less safe.", AMBER, 13f).apply { setPadding(0, dp(8), 0, 0) })
+        col.addView(txt("Create an account to use Wingman. You need an invite code and a Torn API key.", DIM, 15f).apply { setPadding(0, dp(6), 0, 0) })
+        col.addView(txt("Which key? Make a Limited Access key in Torn (Settings, API Keys). Wingman only reads your data. Full access is not needed and is less safe.", AMBER, 15f).apply { setPadding(0, dp(8), 0, 0) })
         val invite = field("invite code", true); val key = field("Torn API key (16 characters)", true)
         label("Invite code"); col.addView(invite); label("Torn API key"); col.addView(key)
         col.addView(report)
@@ -84,8 +76,8 @@ class AccountActivity : Activity() {
         val me = JSONObject(t); val owner = me.optString("id") == "owner"
         ui {
             say("")
-            col.addView(txt(if (owner) "Server owner" else "Signed in as ${me.optString("name").ifEmpty { me.optString("id") }}", PAPER, 15f, true).apply { setPadding(0, dp(8), 0, 0) })
-            col.addView(txt(if (owner) "Your Torn key is set on the server." else "Torn key ending ${me.optString("keyLast4", "••••")}${me.optString("keyLevel").takeIf { it.isNotEmpty() && it != "null" }?.let { " · $it access" } ?: ""}", DIM, 13f))
+            col.addView(txt(if (owner) "Server owner" else "Signed in as ${me.optString("name").ifEmpty { me.optString("id") }}", PAPER, 18f, true).apply { setPadding(0, dp(8), 0, 0) })
+            col.addView(txt(if (owner) "Your Torn key is set on the server." else "Torn key ending ${me.optString("keyLast4", "••••")}${me.optString("keyLevel").takeIf { it.isNotEmpty() && it != "null" }?.let { " · $it access" } ?: ""}", DIM, 15f))
             col.addView(report)
             button("Check my key", true) { say("Checking…"); bg { val (c2, t2) = Api.send(this, "POST", "/keycheck", "{}"); showResult(c2, t2) } }
             if (!owner) {
@@ -124,14 +116,14 @@ class AccountActivity : Activity() {
             report.removeAllViews()
             val core = r.optBoolean("ok")
             say(if (saved) "Key saved." else if (code in 200..299) (if (core) "Key works." else "This key cannot be used.") else errorOf(code, body), if (code in 200..299 && core) GO else STOP)
-            report.addView(txt("Access level: ${r.optString("level").uppercase()}", PAPER, 13f, true))
+            report.addView(txt("Access level: ${r.optString("level")}", PAPER, 15f, true))
             val fs = r.optJSONArray("features")
             for (i in 0 until (fs?.length() ?: 0)) {
                 val f = fs!!.getJSONObject(i)
-                report.addView(if (f.optBoolean("ok")) txt("✓ ${f.optString("label")}", GO, 13f) else txt("✗ ${f.optString("label")}: ${f.optString("why")}", if (f.optBoolean("core")) STOP else YELLOW, 13f))
+                report.addView(if (f.optBoolean("ok")) txt("✓ ${f.optString("label")}", GO, 15f) else txt("✗ ${f.optString("label")}: ${f.optString("why")}", if (f.optBoolean("core")) STOP else YELLOW, 15f))
             }
             val ad = r.optJSONArray("advice")
-            for (i in 0 until (ad?.length() ?: 0)) report.addView(txt(ad!!.getString(i), AMBER, 13f).apply { setPadding(0, dp(8), 0, 0) })
+            for (i in 0 until (ad?.length() ?: 0)) report.addView(txt(ad!!.getString(i), AMBER, 15f).apply { setPadding(0, dp(8), 0, 0) })
         }
     }
 

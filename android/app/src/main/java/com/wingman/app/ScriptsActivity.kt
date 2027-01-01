@@ -18,19 +18,18 @@ import java.util.concurrent.Executors
 
 // Every script on Torn's pages: Wingman's own, and the ones the player added from a link, with their updates.
 class ScriptsActivity : Activity() {
-    private val INK = Color.parseColor("#0E0E0C"); private val PAPER = Color.parseColor("#EDE7D3"); private val DIM = Color.parseColor("#B0A88F"); private val AMBER = Color.parseColor("#FFB627")
+    private val PAPER = Color.parseColor("#EDE7D3"); private val DIM = Color.parseColor("#B0A88F"); private val AMBER = Color.parseColor("#FFB627")
     private lateinit var col: LinearLayout
     private val net = Executors.newSingleThreadExecutor()
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
-    private fun text(t: String, size: Float, color: Int) = TextView(this).apply { text = t; textSize = size; setTextColor(color) }
-    private fun action(t: String, main: Boolean = false, tap: (Button) -> Unit) = Button(this).apply { text = t; isAllCaps = false; textSize = 15f; setTextColor(if (main) INK else PAPER); setBackgroundResource(if (main) R.drawable.pill_on else R.drawable.btn_ghost); setOnClickListener { tap(this) } }
+    private fun text(t: String, size: Float, color: Int, bold: Boolean = false) = Ui.text(this, t, size, color, bold)
+    private fun action(t: String, main: Boolean = false, tap: (Button) -> Unit) = Ui.button(this, t, main, tap)
     private fun say(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(24)) }
-        val scroll = ScrollView(this).apply { setBackgroundColor(INK); addView(col) }
-        setContentView(scroll); Ui.fitSystemBars(scroll); draw()
+        col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(16), dp(20), dp(24)) }
+        Ui.page(this, col); draw()
     }
     override fun onDestroy() { net.shutdown(); super.onDestroy() }
 
@@ -45,18 +44,18 @@ class ScriptsActivity : Activity() {
 
     private fun draw() {
         col.removeAllViews()
-        fun title(t: String) = col.addView(text(t, 14f, AMBER).apply { setPadding(0, dp(20), 0, dp(4)) })
+        fun title(t: String) = col.addView(Ui.title(this, t, 22f).apply { setPadding(0, dp(22), 0, dp(4)) })
         fun row(s: Script, under: String, more: (() -> Unit)?) = col.addView(LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(56)
+            gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setBackgroundResource(R.drawable.row_line)
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), dp(12), dp(6))
-                addView(text(s.name, 16f, PAPER)); addView(text(under, 13f, if (under.startsWith("Update")) AMBER else DIM))
+                addView(text(s.name, 16f, PAPER, true)); addView(text(under, 15f, if (under.startsWith("Update")) AMBER else DIM))
                 if (more != null) { isFocusable = true; setOnClickListener { more() } }
             }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(Ui.pill(context, Script.isOn(context, s)) { Script.setOn(context, s, it); AddedScripts.changed(context) }.apply { label = s.name })
         })
         val added = AddedScripts.all(this); val news = added.filter { it.hasUpdate }
-        col.addView(text("Scripts", 24f, PAPER))
+        col.addView(Ui.title(this, "Scripts"))
         col.addView(action("Add a script from a link", true) { add() }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(12) })
         if (added.isNotEmpty()) col.addView(action("Check for updates") { b ->
             work(b, "Checking…", { AddedScripts.checkUpdates(this) }) { n -> say(if (n < 0) "Could not reach the script sites. Try again later." else if (n == 0) "Your scripts are up to date." else if (n == 1) "1 script has an update." else "$n scripts have an update."); draw() }

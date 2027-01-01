@@ -3,8 +3,6 @@ package com.wingman.app
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.*
@@ -25,23 +23,20 @@ class LayoutActivity : Activity() {
         Tiles.ALL.filter { d -> on.none { it == d.id } }.forEach { state.add(it to false) }
         title = Prefs.get(this, "show_title") != "0"
         btnOn.addAll(Prefs.get(this, "buttons").ifEmpty { Tiles.DEFAULT_BUTTONS }.split(','))
-        col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(24)) }
-        setContentView(ScrollView(this).apply { setBackgroundColor(Color.parseColor("#0E0E0C")); addView(col); Ui.fitSystemBars(this) })
+        col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(16), dp(20), dp(24)) }
+        Ui.page(this, col)
         draw()
     }
 
-    private fun txt(t: String, c: Int, size: Float, bold: Boolean = false) = TextView(this).apply {
-        text = t; setTextColor(c); textSize = size; typeface = if (bold) Typeface.create(Typeface.MONOSPACE, Typeface.BOLD) else Typeface.MONOSPACE
-    }
+    private fun txt(t: String, c: Int, size: Float, bold: Boolean = false) = Ui.text(this, t, size, c, bold)
 
-    private fun group(name: String) = col.addView(txt(name, DIM, 13f, true).apply { letterSpacing = 0.1f; setPadding(0, dp(20), 0, dp(6)) })
+    private fun group(name: String) = col.addView(Ui.title(this, name, 22f).apply { setPadding(0, dp(20), 0, dp(6)) })
 
     private fun row(label: String, enabled: Boolean, onToggle: (Boolean) -> Unit, up: (() -> Unit)? = null, down: (() -> Unit)? = null, note: String = ""): LinearLayout {
-        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setBackgroundResource(R.drawable.card_bg); setPadding(dp(14), dp(10), dp(10), dp(10)) }
-        r.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setBackgroundResource(R.drawable.row_line); setPadding(0, dp(6), 0, dp(6)) }
         val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        names.addView(txt(label, if (enabled) PAPER else DIM, 14f))
-        if (note.isNotEmpty()) names.addView(txt(note, AMBER, 11f))
+        names.addView(txt(label, if (enabled) PAPER else DIM, 16f, true))
+        if (note.isNotEmpty()) names.addView(txt(note, AMBER, 14f))
         r.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
         fun arrow(icon: Int, desc: String, f: () -> Unit) = ImageButton(this).apply {
             setImageResource(icon); contentDescription = desc; setBackgroundResource(R.drawable.btn_ghost); setOnClickListener { f() }
@@ -53,32 +48,29 @@ class LayoutActivity : Activity() {
 
     private fun draw() {
         col.removeAllViews()
-        col.addView(txt("WIDGET LAYOUT", AMBER, 24f, true).apply { letterSpacing = 0.12f })
-        col.addView(txt("Tap ON or OFF to show or hide a part of the widget. Use ▲ ▼ to move shown parts.", DIM, 13f).apply { setPadding(0, dp(6), 0, 0) })
+        col.addView(Ui.title(this, "Widget layout"))
+        col.addView(txt("Switch parts of the widget on or off. Use ▲ ▼ to move shown parts.", DIM, 15f).apply { setPadding(0, dp(6), 0, 0) })
 
         val shown = state.indices.filter { state[it].second }
-        group("SHOWN (${shown.size})")
+        group("Shown (${shown.size})")
         shown.forEachIndexed { pos, i ->
             val (d, _) = state[i]
             col.addView(row(d.title, true, { state[i] = d to false; draw() },
                 up = if (pos > 0) { { state.add(shown[pos - 1], state.removeAt(i)); draw() } } else null,
                 down = if (pos < shown.size - 1) { { state.add(shown[pos + 1], state.removeAt(i)); draw() } } else null))
         }
-        if (shown.isEmpty()) col.addView(txt("Nothing shown yet.", DIM, 13f))
+        if (shown.isEmpty()) col.addView(txt("Nothing shown yet.", DIM, 15f))
         val hidden = state.indices.filter { !state[it].second }
-        group("HIDDEN (${hidden.size})")
+        group("Hidden (${hidden.size})")
         hidden.forEach { i -> val (d, _) = state[i]; col.addView(row(d.title, false, { state[i] = d to true; draw() })) }
 
-        group("QUICK BUTTONS AT HOME")
+        group("Quick buttons at home")
         Tiles.BUTTONS.forEach { b ->
             col.addView(row(b.label, b.id in btnOn, { if (it) btnOn.add(b.id) else btnOn.remove(b.id); draw() }, note = if (b.id == "fly") "locks near your OC" else ""))
         }
-        group("OTHER")
+        group("Other")
         col.addView(row("Status line on top", title, { title = it; draw() }))
-        col.addView(Button(this).apply {
-            text = "SAVE"; typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); textSize = 14f; letterSpacing = 0.1f
-            setTextColor(Color.parseColor("#0E0E0C")); setBackgroundResource(R.drawable.btn_amber); setOnClickListener { save() }
-        }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(16) })
+        col.addView(Ui.button(this, "Save", true) { save() }, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(16) })
     }
 
     private fun save() {
