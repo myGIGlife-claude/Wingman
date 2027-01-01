@@ -97,12 +97,12 @@ class AccountActivity : Activity() {
                 }
                 button("Delete my account", false) {
                     AlertDialog.Builder(this).setTitle("Delete account?").setMessage("This removes your key, settings and devices from the server.")
-                        .setPositiveButton("Delete") { _, _ -> bg { val (c2, t2) = Api.send(this, "DELETE", "/account"); if (c2 == 200) { Prefs.put(this, "secret", ""); TornKey.save(this, ""); ui { draw() } } else say(errorOf(c2, t2), STOP) } }
+                        .setPositiveButton("Delete") { _, _ -> bg { val (c2, t2) = Api.send(this, "DELETE", "/account"); if (c2 == 200) { Prefs.put(this, "secret", ""); TornKey.save(this, ""); TornKey.save(this, "", TornKey.FF); ui { draw() } } else say(errorOf(c2, t2), STOP) } }
                         .setNegativeButton("Cancel", null).show()
                 }
             }
             Ui.linkLabels(col)
-            button("Sign out of this phone", false) { Prefs.put(this, "secret", ""); TornKey.save(this, ""); draw() }
+            button("Sign out of this phone", false) { Prefs.put(this, "secret", ""); TornKey.save(this, ""); TornKey.save(this, "", TornKey.FF); draw() }
         }
     }
 

@@ -240,7 +240,7 @@ class TornActivity : Activity() {
     }
 
     private fun nameKey(old: String, title: String, done: (String) -> Unit) {
-        val f = EditText(this).apply { setText(old); hint = "Short name"; isSingleLine = true; filters = arrayOf(android.text.InputFilter.LengthFilter(12)) }
+        val f = EditText(this).apply { setText(old); setSelection(old.length); hint = "Short name"; isSingleLine = true; filters = arrayOf(android.text.InputFilter.LengthFilter(12)) }
         val d = AlertDialog.Builder(this).setTitle(title).setView(f).setPositiveButton("Save", null).setNegativeButton("Cancel", null).show()
         d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { val n = f.text.toString().trim(); if (n.isEmpty()) f.error = "Type a name" else { d.dismiss(); done(n) } }
     }
@@ -333,6 +333,7 @@ class TornActivity : Activity() {
         fun add(js: String) { handlers += WebViewCompat.addDocumentStartJavaScript(web, js, TORN) }
         fun asset(f: String) = assets.open("torn/$f").bufferedReader().use { it.readText() }
         add(asset("bridge.js"))
+        if (Prefs.get(this, TornKey.FF).isNotEmpty()) add("window.WingmanFF=true;") // tells the Targets script that an FF Scouter key is saved, not which
         if (Prefs.get(this, "layouts") == "1") add(asset("layout.js"))
         if (Prefs.get(this, "no_chat") == "1") add("(function(){if(window.top!==window)return;function f(){var s=document.createElement('style');s.textContent='#chatRoot{display:none!important}';document.documentElement.append(s)}if(document.documentElement)f();else document.addEventListener('DOMContentLoaded',f)})();")
         (Script.own(this) + AddedScripts.all(this).map { it.script }).filter { Script.isOn(this, it) }.forEach { add(it.wrapped()) }
@@ -373,7 +374,8 @@ class TornActivity : Activity() {
     }
 
     private fun read(ask: JSONObject, withKey: Boolean, out: JSONObject) {
-        val asked = ask.optString("url"); val key = TornKey.get(this)
+        val asked = ask.optString("url")
+        val key = (if (Uri.parse(asked).host == "ffscouter.com") TornKey.get(this, TornKey.FF) else "").ifEmpty { TornKey.get(this) }
         if (withKey && key.isEmpty()) { out.put("status", 200).put("text", Script.noKey()); return }
         fun fill(s: String) = if (withKey) s.replace(Script.STAND_IN, key) else s
         try {

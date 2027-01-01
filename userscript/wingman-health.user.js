@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Health & Gym
 // @namespace    ocrp.torn
-// @version      1.2.0
+// @version      1.3.0
 // @description  Torn PDA: addiction, rehab cost, cooldowns and a hospital med plan on your items page, an education warning, and how much you can train each stat before you lose a specialist gym. Never uses items or trains for you.
 // @match        https://www.torn.com/item.php*
 // @match        https://www.torn.com/gym.php*
@@ -392,11 +392,10 @@
 
   /* ---- overdose insurance (sold by ffscouter.com, not by Wingman) ---- */
 
-  const insureBox = panel('Overdose insurance');
-  insureBox.classList.add('wmhg-insure');
+  const insureBox = el('dialog', { className: 'wmhg wmhg-insure', ariaLabel: 'Overdose insurance' }); // a window of its own: Torn's item list restyles everything put inside it
   async function copy(text, b) {
     const was = b.textContent, t = el('textarea', { value: text });
-    document.body.append(t); t.select();
+    (b.closest('dialog') || document.body).append(t); t.select(); // behind an open dialog nothing can be selected
     let ok = document.execCommand('copy'); // the newer clipboard call is refused inside some apps
     t.remove();
     if (!ok) try { await navigator.clipboard.writeText(text); ok = true; } catch { /* the text can still be selected by hand */ }
@@ -407,31 +406,31 @@
     const send = el('b'), pays = el('span'), times = el('select', {}, ...Array.from({ length: p.most }, (_, i) => el('option', { value: i + 1, textContent: `${i + 1}x` })));
     const count = () => { const n = Number(times.value); send.textContent = `Send ${p.cost * n} Xanax`; pays.textContent = `Pays ${p.pays * n} Xanax per overdose, or ${p.paysMore * n} if your faction has Overdosing X.`; };
     times.onchange = count; count();
-    return el('li', {}, el('span', { textContent: p.name }), send,
+    return el('li', {}, el('span', { textContent: p.name.split(' / ')[0] }), send,
       el('small', {}, `Covers ${p.lasts} from when you send it. `, pays),
       p.most > 1 ? el('label', {}, el('span', { textContent: 'How much cover' }), times) : '',
       el('div', { className: 'wmhg-copy' }, el('span', {}, 'To ', el('a', { href: `https://www.torn.com/profiles.php?XID=${p.toId}`, textContent: `${p.to} [${p.toId}]` })), button('Copy name', e => copy(`${p.to} [${p.toId}]`, e.target))),
       el('div', { className: 'wmhg-copy' }, el('span', {}, 'Message ', el('code', { textContent: p.message })), button('Copy message', e => copy(p.message, e.target))));
   }
-  async function openInsurance(item, name, list) {
-    const head = el('header', {}, el('b', { textContent: `${name} overdose insurance` }), button('Close', () => insureBox.remove()));
+  async function openInsurance(item, name) {
+    const head = el('header', {}, el('b', { textContent: `${name} overdose insurance` }), button('Close', () => insureBox.close()));
     const say = (...kids) => insureBox.replaceChildren(head, ...kids);
     say(el('p', { textContent: 'Loading plans…' }));
-    list.before(insureBox);
-    insureBox.scrollIntoView({ block: 'center' });
+    document.body.append(insureBox);
+    if (!insureBox.open) insureBox.showModal();
     try {
       const plans = odPlans(JSON.parse((await window.PDA_httpGet('https://ffscouter.com/api/v1/od-insurance/plans')).responseText), item); // public list: no key is sent
       if (!plans.length) { say(el('p', { textContent: 'FF Scouter is not selling this cover right now.' })); return; }
       say(el('p', { textContent: 'Sold by FF Scouter, a player-run service. Torn and Wingman do not guarantee it. In the Xanax row tap Send, then enter the name, the amount and this exact message. Do it before you take the drug.' }),
         el('ul', {}, ...plans.map(planCard)),
         el('p', {}, 'If you overdose, forward that event to the same player within 48 hours after the cover ends, unless FF Scouter detects it for you. ', el('a', { href: 'https://ffscouter.com/guides/od-insurance', target: '_blank', textContent: 'How it works' })));
-    } catch { say(el('p', { textContent: 'FF Scouter did not answer.' }), button('Try again', () => openInsurance(item, name, list))); }
+    } catch { say(el('p', { textContent: 'FF Scouter did not answer.' }), button('Try again', () => openInsurance(item, name))); }
   }
   function drawInsurance() {
     for (const [item, name] of [[206, 'Xanax'], [197, 'Ecstasy']]) for (const row of document.querySelectorAll(`ul.items-cont > li[data-item="${item}"]`)) {
       const spot = row.querySelector('.title .name-wrap');
       if (!spot || row.querySelector('.wmhg-od')) continue;
-      spot.append(button('Insure', e => { e.preventDefault(); e.stopPropagation(); openInsurance(item, name, row.parentNode); }, { className: 'wmhg-od', ariaLabel: `Overdose insurance for ${name}` }));
+      spot.append(button('Insure', e => { e.preventDefault(); e.stopPropagation(); openInsurance(item, name); }, { className: 'wmhg-od', ariaLabel: `Overdose insurance for ${name}` }));
     }
   }
 
@@ -475,7 +474,14 @@
 .wmhg-od{margin-left:8px;padding:4px 10px;font:bold 12px/18px Arial,sans-serif;color:#17160f;background:#ffb627;border:0;border-radius:4px;cursor:pointer;vertical-align:middle}
 .wmhg label{flex-basis:100%;margin-top:8px}
 .wmhg a{color:#74c0fc}
+.wmhg-insure{width:min(620px,calc(100vw - 24px));max-height:calc(100vh - 48px);margin:auto;padding:16px;overflow:auto;border:1px solid #6d6750;border-left:4px solid #ffb627}
+.wmhg-insure::backdrop{background:rgba(0,0,0,.65)}
+.wmhg-insure ul{display:grid;gap:12px}
+.wmhg-insure li{align-items:baseline;padding:12px;background:#211f17;border:1px solid #2d2b22;border-radius:4px;font-size:16px}
+.wmhg-insure li>b{font-size:18px;color:#ffb627}
+.wmhg-insure li small,.wmhg-insure label>span{font-size:14px}
 .wmhg-copy{display:flex;flex-basis:100%;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.wmhg-copy button{flex:none;white-space:nowrap}
 .wmhg-copy code{font:bold 14px monospace;color:#ffb627;user-select:all;-webkit-user-select:all}
 [data-wmhg-gym]::after{content:attr(data-wmhg-gym);display:block;margin:4px 6px;padding:3px 6px;font:bold 12px/1.3 Arial,sans-serif;border-radius:3px;color:#10240a;background:#8fd07c}
 [data-wmhg-level=fair]::after,[data-wmhg-level=need]::after{color:#2a1d00;background:#ffd166}

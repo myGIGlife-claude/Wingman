@@ -72,4 +72,11 @@ class MovesTest {
     @Test fun countdownFormat() {
         assertEquals("1:04:09", Moves.countdown(3849)); assertEquals("4:09", Moves.countdown(249)); assertEquals("0:00", Moves.countdown(-5))
     }
+
+    @Test fun aTripNeedsThreeHoursAbroadAndHalfAnHourToSpare() {
+        fun lock(server: Long) = Model.parse("""{"primary":{},"facts":{"ocReadyAt":100000,"flySecs":9000,"flyOkUntil":$server,"flyBufferSecs":5400}}""")!!.facts!!
+        assertEquals(100000L - 18000 - 12600, lock(90000).getLong("flyOkUntil"))
+        assertEquals(12600L, lock(90000).getLong("flyBufferSecs"))
+        assertEquals(50000L, lock(50000).getLong("flyOkUntil")) // a stricter setting of the player's own stays
+    }
 }

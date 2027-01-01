@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman
 // @namespace    ocrp.torn
-// @version      1.2.1
+// @version      1.3.0
 // @description  Torn PDA helper: OC countdown, "does a trip fit before my OC?" check, foreign stock watch with restock alarm, and a home checklist (Xanax, gym, crimes). Reads the API only. Every game action stays your tap.
 // @match        https://www.torn.com/*
 // @grant        GM_xmlhttpRequest
@@ -130,6 +130,18 @@
     return { known: true, ready: oc.ready_at, name: oc.name, status: oc.status, label: `${oc.name || 'OC'} · ${oc.status || ''}` };
   }
 
+  // The Travel button: there, 3 hours abroad (you may fall asleep) and back, with at least 30 minutes left before the OC.
+  const STAY = 3 * 3600, SPARE = 30 * 60, TIGHT = 60 * 60;
+  function tripCheck(oneWay, now, ready) {
+    const back = now + oneWay * 2 + STAY, spare = ready - back;
+    return { state: spare < SPARE ? 'no' : spare < TIGHT ? 'tight' : 'ok', back, spare };
+  }
+  // "You will reach your destination in around 2 hours and 29 minutes."
+  function flightTime(text) {
+    const m = /reach your destination in (?:around |about )?(?:(\d+) hours?)?(?:,? and |,? )?(?:(\d+) minutes?)?/i.exec(String(text || '').replace(/\s+/g, ' '));
+    return m && (m[1] || m[2]) ? (Number(m[1] || 0) * 60 + Number(m[2] || 0)) * 60 : null;
+  }
+
   function computePlan(x) {
     const { user, oc, cfg, t, learned, stock } = x;
     const status = user.status || {};
@@ -147,7 +159,7 @@
     p.flyBy = o.ready ? o.ready - roundTrip : null; // latest take-off from Torn that still beats the OC
     p.fits = o.ready ? t <= p.flyBy : true;
     // Same fly lock as the widget: the round trip plus the buffer must still fit before the OC.
-    p.flyOk = o.ready ? t <= p.flyBy - (cfg.flyBufferMin == null ? 90 : cfg.flyBufferMin) * 60 : true;
+    p.flyOk = o.ready ? t <= Math.min(p.flyBy - (cfg.flyBufferMin == null ? 90 : cfg.flyBufferMin) * 60, o.ready - fly * 2 - STAY - SPARE) : true;
 
 
     // In the air
@@ -207,7 +219,7 @@
 
   // Export the pure parts for testing outside the browser.
   if (typeof module === 'object' && module.exports) {
-    module.exports = { computePlan, ocInfo, destFromText, flightSecs, fmtDur, hms, DESTS, METHODS, DEFAULTS };
+    module.exports = { tripCheck, flightTime, computePlan, ocInfo, destFromText, flightSecs, fmtDur, hms, DESTS, METHODS, DEFAULTS };
   }
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (window.__ocrpLoaded) return;
@@ -843,10 +855,46 @@
     afterUpdate();
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Torn's Travel button: locked when the trip could cost you the OC     */
+  /* ------------------------------------------------------------------ */
+
+  const tripNote = document.createElement('p');
+  tripNote.className = 'ocrp-trip';
+  tripNote.setAttribute('role', 'status');
+  const isTravel = b => /^\s*travel\s*$/i.test(b.textContent);
+
+  function guardTravel() {
+    const root = /[?&]sid=travel\b/.test(location.search) && document.getElementById('travel-root');
+    const button = root && [...root.querySelectorAll('button')].find(isTravel);
+    let oneWay = null;
+    for (let e = button; e && oneWay == null && e !== root.parentNode; e = e.parentElement) oneWay = flightTime(e.textContent);
+    const ready = S.oc && ocInfo(S.oc).ready;
+    const c = oneWay && ready ? tripCheck(oneWay, tNow(), ready) : null;
+    if (root) for (const b of root.querySelectorAll('[data-ocrp-locked]')) if (b !== button || !c || c.state !== 'no') { b.removeAttribute('data-ocrp-locked'); b.removeAttribute('aria-disabled'); }
+    const unknown = oneWay && S.oc === undefined;
+    if (!c && !unknown || c && c.state === 'ok') { tripNote.remove(); return; }
+    if (c && c.state === 'no' && !button.hasAttribute('data-ocrp-locked')) { button.setAttribute('data-ocrp-locked', ''); button.setAttribute('aria-disabled', 'true'); }
+    const words = unknown ? 'Wingman can\'t see when your OC starts, so it can\'t check this trip.'
+      : c.state === 'no' ? `Travel is locked. With 3 hours abroad you would be back at ${clock(c.back)}, and your OC starts at ${clock(ready)}. You need at least 30 minutes to spare.`
+        : `Extremely tight. Watch your time abroad: with 3 hours there you are back at ${clock(c.back)}, only ${fmtDur(c.spare).replace(/ \d+s$/, '')} before your OC at ${clock(ready)}.`;
+    if (tripNote.textContent !== words) tripNote.textContent = words;
+    tripNote.dataset.state = unknown ? 'unknown' : c.state;
+    if (root.nextSibling !== tripNote) root.after(tripNote);
+  }
+  // Checked again at the moment of the tap, in case the page was drawn anew since.
+  function stopTravel(ev) {
+    const b = ev.target.closest && ev.target.closest('#travel-root button');
+    if (!b || !isTravel(b)) return;
+    guardTravel();
+    if (b.hasAttribute('data-ocrp-locked')) { ev.preventDefault(); ev.stopImmediatePropagation(); tripNote.scrollIntoView({ block: 'center' }); }
+  }
+
   function afterUpdate() {
     S.plan = computeNow();
     if (S.plan) transitions(S.plan);
     render();
+    guardTravel();
     applyHighlights();
   }
 
@@ -854,6 +902,7 @@
     S.plan = computeNow();
     if (S.plan) transitions(S.plan);
     render();
+    guardTravel();
   }
 
   const CSS = `
@@ -935,6 +984,10 @@ position:relative;clear:both;margin:8px 0;font:12.5px/1.4 ui-monospace,SFMono-Re
 #ocrp-root .ocrp-link{padding:0;color:var(--amber);text-decoration:underline}
 @keyframes ocrp-blink{50%{background:var(--stop)}}
 .ocrp-tag{margin-left:6px;padding:1px 6px;background:#ffb627;color:#0e0e0c;font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.06em;border-radius:3px}
+[data-ocrp-locked]{opacity:.35!important;filter:grayscale(1)!important;cursor:not-allowed!important}
+.ocrp-trip{clear:both;margin:10px 0;padding:12px;font:bold 15px/1.4 Arial,sans-serif;color:#14120a;background:#ffb627;border-radius:4px}
+.ocrp-trip[data-state=no]{color:#fff;background:#a8321a}
+.ocrp-trip[data-state=unknown]{color:#ede7d3;background:#2d2b22}
 .ocrp-hl{outline:2px solid #ffb627 !important;outline-offset:2px !important;border-radius:3px;animation:ocrp-pulse 1.4s ease-in-out infinite}
 @keyframes ocrp-pulse{0%,100%{box-shadow:0 0 0 4px rgba(255,182,39,.28)}50%{box-shadow:0 0 0 10px rgba(255,182,39,.05)}}
 `;
@@ -955,6 +1008,7 @@ position:relative;clear:both;margin:8px 0;font:12.5px/1.4 ui-monospace,SFMono-Re
     root.addEventListener('click', onClick);
     root.addEventListener('pointerdown', unlockAudio, { passive: true });
     S.root = root;
+    window.addEventListener('click', stopTravel, true);
 
     // Shared settings: pull what the app saved so both stay in sync.
     syncBackend('GET', '/settings').then(r => {
