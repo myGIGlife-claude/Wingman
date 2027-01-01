@@ -45,13 +45,13 @@ now() { # name, minutes since the last update, facts
   node infra/try-now.mjs "$2" "$3" > /tmp/wingman.xml && adb push /tmp/wingman.xml /data/local/tmp/wingman.xml >/dev/null
   adb shell "run-as com.wingman.app sh -c 'mkdir -p shared_prefs; cat /data/local/tmp/wingman.xml > shared_prefs/wingman.xml'"
   adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.wingman.app/.MainActivity >/dev/null; sleep 4; shot "now-$1"; }
-now fly 0 '{"phase":"home","next":"fly","flyOkUntil":4470,"ocReadyAt":28800}'; see "Fly to Japan"; see "Coming up"; adb shell input swipe 400 1500 400 300; sleep 1; shot now-bottom
+now fly 0 '{"phase":"home","next":"fly","flyOkUntil":4470,"ocReadyAt":36000}'; see "Fly to Japan"; see "Coming up"; adb shell input swipe 400 1500 400 300; sleep 1; shot now-bottom
 now buy 0 '{"phase":"abroad","leaveBy":2290,"buyMax":29}'; see "Buy 29 Counterfeit Manga"; see "I bought it"
 now leave 0 '{"phase":"abroad","leaveBy":250,"buyMax":29}'; see "Fly home now"
 now oc 0 '{"phase":"home","ocNow":true}'; see "Your OC is ready"
 now hospital 0 '{"phase":"hospital","hospitalUntil":1400,"ocReadyAt":28800}'; see "You are in hospital"
-now old 20 '{"phase":"home","next":"fly","flyOkUntil":4470,"ocReadyAt":28800}'; sleep 3; see "Try again"; shot now-old
-now strip 0 '{"phase":"home","next":"fly","flyOkUntil":4470,"ocReadyAt":28800}'
+now old 20 '{"phase":"home","next":"fly","flyOkUntil":4470,"ocReadyAt":36000}'; sleep 3; see "Try again"; shot now-old
+now strip 0 '{"phase":"home","next":"fly","flyOkUntil":4470,"ocReadyAt":36000}'
 tap "Open travel page"; see "Fly within"; sleep 5; shot now-strip
 tap "Fly within. Open the Now screen"; see "Your next move"
 tap Menu; see "Torn home"; tap "Wingman settings"; see "Read-only Torn helper"

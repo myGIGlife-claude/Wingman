@@ -67,7 +67,7 @@ object Moves {
         if (step != null) return Move(step.first, and(step.second, if (canFly && lock != null) "After that, $target still fits." else ocLine), step.first + if (oc == null) "" else if (canFly && lock != null) ", then fly within" else ", OC in",
             label = if (oc == null) "" else if (canFly && lock != null) "To still make a trip, leave within" else "Your OC starts in", until = if (oc == null) null else if (canFly) lock ?: oc else oc, word = if (oc == null) "GO" else "", button = step.third.second, url = step.third.first)
         if (next == "fly" && canFly) return Move("Fly to $target", and("${Tiles.dur(f.optLong("flySecs"))} each way.", ocLine), if (lock == null) "Fly to $target" else "Fly within", label = if (lock == null) "" else "The trip fits if you leave within", until = lock, word = if (lock == null) "GO" else "", button = "Open travel page", url = TRAVEL, icon = R.drawable.i_fly_ink)
-        if (oc != null && !canFly && item != null) return Move("Stay in Torn", "$target and back no longer fits before your OC.", "OC starts in", SAND, "Your OC starts in", oc, button = "Open faction page", url = FACTION)
+        if (oc != null && !canFly && item != null) return Move("Stay in Torn", "$target and back, with 3 hours there, no longer fits before your OC.", "OC starts in", SAND, "Your OC starts in", oc, button = "Open faction page", url = FACTION)
         val soon = later(f, now).firstOrNull()
         return Move("All caught up", and(if (item == null) "Pick an item to buy in Wingman settings to plan trips." else "", ocLine), soon?.title ?: "All caught up", SAND, soon?.let { "${it.title} in" }.orEmpty(), soon?.at, if (soon == null) "OK" else "", "Open Torn", SHOP)
     }
