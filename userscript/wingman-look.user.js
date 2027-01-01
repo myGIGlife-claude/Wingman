@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Look
 // @namespace    wingman.torn
-// @version      1.1.0
+// @version      1.2.0
 // @description  Makes Torn's pages fit phones and open folding phones. Changes only how a page looks.
 // @match        https://www.torn.com/*
 // @run-at       document-end
@@ -47,6 +47,40 @@
 .travel-people .right-side .status{width:112px!important}
 .travel-people .right-side .attack{width:64px!important}
 .travel-people .center-side-bottom{flex:none;width:190px!important;border:0!important}
+/* Other pages: the same full width. Blocks that Torn holds at 386px get data-wml-full below. */
+#mainContainer .content-wrapper.wml-wide{width:auto!important;max-width:none!important;flex:1 1 auto;min-width:0;margin-left:12px!important;margin-right:12px!important}
+.wml-wide [data-wml-full]{width:auto!important;max-width:none!important}
+.wml-wide .games-list{display:flex!important;flex-wrap:wrap;justify-content:center;gap:10px}
+.wml-wide .games-list>li{float:none!important;margin:0!important}
 }`;
   document.head.append(style);
+
+  // Pages seen on a real open Fold. Crimes is left out: its games measure the page themselves.
+  const WIDE = /^\/(?:(?:index|factions|casino|forums)\.php|page\.php\?(?:.*&)?sid=(?:missions|awards|education)\b)/;
+  const fold = matchMedia('(min-width:601px) and (max-width:1000px)');
+  const OLD = 386; // the width Torn gives every page on these screens
+  let wait = 0, failed = '';
+  function widen() {
+    wait = 0;
+    const page = document.querySelector('.content-wrapper');
+    if (!page || !fold.matches || failed === location.href || page.matches('.travelling') || !WIDE.test(location.pathname + location.search)) { page?.classList.remove('wml-wide'); return; }
+    page.classList.add('wml-wide');
+    if (page.clientWidth < OLD + 60) return;
+    // Top down: a block that still has the old full width inside a wider parent is held by Torn's stylesheet.
+    const look = (box, depth) => {
+      for (const el of box.children) {
+        if (!(el instanceof HTMLElement) || el.id === 'ocrp-root' || /^(IMG|CANVAS|TABLE|IFRAME|VIDEO)$/.test(el.tagName)) continue;
+        const w = el.offsetWidth;
+        if (w >= OLD - 22 && w <= OLD && box.clientWidth > OLD + 40 && /^(block|flex|grid|list-item)$/.test(getComputedStyle(el).display)) el.setAttribute('data-wml-full', '');
+        if (depth < 14 && el.offsetWidth > OLD) look(el, depth + 1);
+      }
+    };
+    look(page, 0);
+    // Never trade a narrow page for one that runs off the side.
+    if (document.documentElement.scrollWidth > innerWidth + 4) { page.classList.remove('wml-wide'); failed = location.href; }
+  }
+  const soon = () => { if (!wait) wait = setTimeout(widen, 250); };
+  widen();
+  new MutationObserver(soon).observe(document.body, { childList: true, subtree: true });
+  fold.addEventListener('change', soon);
 })();
