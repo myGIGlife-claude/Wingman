@@ -138,7 +138,7 @@ class MainActivity : Activity() {
         super.onCreate(b)
         // The Wingman icon opens the Now screen once you are signed in. These settings open from its Menu. After a crash they still open, to show what happened.
         if (b == null && intent.hasCategory(Intent.CATEGORY_LAUNCHER) && Prefs.get(this, "secret").isNotEmpty() && Prefs.get(this, "crash").isEmpty()) {
-            startActivity(Intent(this, TornActivity::class.java).putExtra("now", true)); finish(); return
+            startActivity(Intent(this, TornActivity::class.java).putExtra("now", true)); finishAndRemoveTask(); return // finish() alone leaves an empty card in the recent apps
         }
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(24)) }
