@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman City Items
 // @namespace    wingman.torn
-// @version      1.1.0
+// @version      1.1.1
 // @description  Torn PDA: highlights the items lying on your city map, with how many there are, what they are worth together, and a list. Never picks anything up for you.
 // @match        https://www.torn.com/city.php*
 // @grant        none
@@ -200,7 +200,7 @@
 .wmci li span{flex:1;min-width:0}
 /* Our marker: the item's picture on a bright disc with a ring that spreads. */
 .wmci-pin{box-sizing:border-box;display:flex!important;align-items:center;justify-content:center;background:#ffb627;border:3px solid #17160f;border-radius:50%;box-shadow:0 0 0 3px #ffb627,0 2px 12px rgba(0,0,0,.8);cursor:pointer}
-.wmci-pin img{width:32px!important;height:32px!important;object-fit:contain}
+.wmci-pin img{flex:none;width:60px!important;max-width:none!important;height:30px!important;object-fit:contain}
 .wmci-pin::after{content:'';position:absolute;inset:-6px;border:3px solid #ffb627;border-radius:50%;animation:wmci 1.8s ease-out infinite;pointer-events:none}
 @keyframes wmci{from{opacity:1}to{transform:scale(1.9);opacity:0}}
 @media (prefers-reduced-motion:reduce){.wmci-pin::after{animation:none;opacity:0}}
