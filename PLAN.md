@@ -1,10 +1,12 @@
-Last updated: 2027-01-01 19:10 UTC
+Last updated: 2027-01-01 19:35 UTC
 
 ## Goal
 Wingman (Torn OC run helper): Cloudflare Worker (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
 
 ## Current task
-v1.41 (code 70), merged, not published yet: PR 18. The failing emulator check was the test, not the app: GitHub's emulator sometimes boots without internet (ERR_INTERNET_DISCONNECTED); the walk-through now switches its networks until it has one, and presses Try again. Also from his 18:40 UTC screenshots: bounties page in the normal font, fair fight numbers no longer cut off in narrow columns (Jonathan: "fix all" 15 audit findings): undelivered alerts are kept and retried 10 min; FF Scouter lookups run last; sign-out removes the phone; deletion leaves nothing behind; every button has its own tap; key error 16 warns; old Cloud Run server removed; whole-Worker tests in CI; README rewritten; Server deployed and the 30-day screenshot rule set 2027-01-01 18:38 UTC with Jonathan's OK; live ticks healthy after it.
+v1.42 (code 71), branch `settings-look`: settings, account, scripts and the widget builders in the approved look (shared pieces in `Ui.kt`: `text`, `title`, `button`, `box`, `page`, switch `Pill`; flat rows `row_line.xml`). Next: alerts inbox and a targets screen from `design/preview/` (both new, need their own data), then script group 5.
+
+v1.41 (code 70), published 2027-01-01, PRs 17 and 18. The failing emulator check was the test, not the app: GitHub's emulator sometimes boots without internet (ERR_INTERNET_DISCONNECTED); the walk-through now switches its networks until it has one, and presses Try again. Also from his 18:40 UTC screenshots: bounties page in the normal font, fair fight numbers no longer cut off in narrow columns (Jonathan: "fix all" 15 audit findings): undelivered alerts are kept and retried 10 min; FF Scouter lookups run last; sign-out removes the phone; deletion leaves nothing behind; every button has its own tap; key error 16 warns; old Cloud Run server removed; whole-Worker tests in CI; README rewritten; Server deployed and the 30-day screenshot rule set 2027-01-01 18:38 UTC with Jonathan's OK; live ticks healthy after it.
 
 v1.26 (code 55) published 2027-01-01: Now screen, countdown strip, OC board only on Torn's home page inside the app.
 v1.27 (code 56) published 2027-01-01: Look 1.2.0 stretches Torn's fixed 386px pages to the open Fold's width (home, faction, missions, awards, education, casino, forums; crimes left out on purpose). Tested only on rebuilt layouts, not the real pages: after the update, look at his new fold screenshots (R2 `shots/`) and fix page by page. Still missing: screenshots of items, gym and city on the open Fold.

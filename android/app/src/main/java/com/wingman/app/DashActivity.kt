@@ -3,8 +3,6 @@ package com.wingman.app
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -33,29 +31,24 @@ open class DashActivity : Activity() {
         on.forEach { id -> state.add(catalog.first { it.id == id } to true) }
         catalog.filter { d -> on.none { it == d.id } }.forEach { state.add(it to false) }
         try { JSONArray(Prefs.get(this, "custom")).let { a -> for (i in 0 until minOf(4, a.length())) { names[i] = a.getJSONObject(i).optString("name"); paths[i] = a.getJSONObject(i).optString("path") } } } catch (e: Exception) { /* none yet */ }
-        col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(16)) }
-        tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(12), dp(4), dp(12), dp(8)) }
-        val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), 0) }
-        head.addView(txt(if (actions) "ACTION BUTTONS" else "DASHBOARD WIDGET", AMBER, 24f, true).apply { letterSpacing = 0.1f })
-        head.addView(txt(if (actions) "Pick the buttons for this widget and their order. Make the widget one column wide to stack them vertically." else "Pick a section, switch things on, then order them in Layout.", DIM, 13f).apply { setPadding(0, dp(6), 0, dp(6)) })
+        col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(16)) }
+        tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(20), dp(4), dp(20), dp(8)) }
+        val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(16), dp(20), 0) }
+        head.addView(Ui.title(this, if (actions) "Action buttons" else "Dashboard widget"))
+        head.addView(txt(if (actions) "Pick the buttons for this widget and their order. Make the widget one column wide to stack them vertically." else "Pick a section, switch things on, then order them in Layout.", DIM, 15f).apply { setPadding(0, dp(6), 0, dp(6)) })
         // The Save button stays pinned at the bottom so it is always reachable.
-        val save = Button(this).apply {
-            text = "SAVE"; typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); textSize = 14f; letterSpacing = 0.1f
-            setTextColor(Color.parseColor("#0E0E0C")); setBackgroundResource(R.drawable.btn_amber); setOnClickListener { save() }
-        }
+        val save = Ui.button(this, "Save", true) { save() }
         val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#0E0E0C"))
+            orientation = LinearLayout.VERTICAL; setBackgroundColor(Ui.BG)
             addView(head); addView(HorizontalScrollView(this@DashActivity).apply { isHorizontalScrollBarEnabled = false; addView(tabs) })
             addView(ScrollView(this@DashActivity).apply { addView(col) }, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(save, LinearLayout.LayoutParams(-1, dp(54)).apply { setMargins(dp(16), dp(8), dp(16), dp(12)) })
+            addView(save, LinearLayout.LayoutParams(-1, dp(54)).apply { setMargins(dp(20), dp(8), dp(20), dp(12)) })
         }
         setContentView(root); Ui.fitSystemBars(root)
         draw()
     }
 
-    private fun txt(t: String, c: Int, size: Float, bold: Boolean = false) = TextView(this).apply {
-        text = t; setTextColor(c); textSize = size; typeface = if (bold) Typeface.create(Typeface.MONOSPACE, Typeface.BOLD) else Typeface.MONOSPACE
-    }
+    private fun txt(t: String, c: Int, size: Float, bold: Boolean = false) = Ui.text(this, t, size, c, bold)
 
     private fun title(d: DashDef): String {
         val i = d.id.removePrefix("c").toIntOrNull()?.minus(1)
@@ -63,11 +56,10 @@ open class DashActivity : Activity() {
     }
 
     private fun row(d: DashDef, enabled: Boolean, up: (() -> Unit)?, down: (() -> Unit)?): LinearLayout {
-        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setBackgroundResource(R.drawable.card_bg); setPadding(dp(14), dp(10), dp(10), dp(10)) }
-        r.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
-        val kind = if (d.button) "BUTTON" else "LIVE TILE"
+        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setBackgroundResource(R.drawable.row_line); setPadding(0, dp(6), 0, dp(6)) }
+        val kind = if (d.button) "Button" else "Live tile"
         val t = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        t.addView(txt(title(d), if (enabled) PAPER else DIM, 14f)); t.addView(txt(kind, DIM, 13f))
+        t.addView(txt(title(d), if (enabled) PAPER else DIM, 16f, true)); t.addView(txt(kind, DIM, 15f))
         r.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
         fun arrow(icon: Int, desc: String, f: () -> Unit) = ImageButton(this).apply {
             setImageResource(icon); contentDescription = desc; setBackgroundResource(R.drawable.btn_ghost); setOnClickListener { f() }
@@ -77,8 +69,8 @@ open class DashActivity : Activity() {
         return r
     }
 
-    private fun field(hint: String, value: String, onText: (String) -> Unit) = EditText(this).apply {
-        setHint(hint); setText(value); setTextColor(PAPER); setHintTextColor(DIM); typeface = Typeface.MONOSPACE; setSingleLine(); textSize = 14f
+    private fun field(hint: String, value: String, onText: (String) -> Unit) = Ui.box(EditText(this)).apply {
+        setHint(hint); setText(value); setSingleLine()
         addTextChangedListener(object : android.text.TextWatcher {
             override fun afterTextChanged(s: android.text.Editable?) { onText(s.toString()) }
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -89,8 +81,8 @@ open class DashActivity : Activity() {
     private fun sections() = (listOf("Layout") + Tiles.GROUPS.filter { g -> catalog.any { Tiles.group(it) == g } }).let { if (actions) listOf("Layout", "Shortcuts") else it }
 
     private fun chip(label: String, sel: Boolean, onTap: () -> Unit) = TextView(this).apply {
-        text = label; typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); textSize = 13f; letterSpacing = 0.06f; gravity = Gravity.CENTER
-        setTextColor(if (sel) Color.parseColor("#0E0E0C") else DIM); setBackgroundResource(if (sel) R.drawable.pill_on else R.drawable.pill_off)
+        Ui.style(this, 15f, 0, true); text = label; gravity = Gravity.CENTER
+        setTextColor(if (sel) Ui.BG else DIM); setBackgroundResource(if (sel) R.drawable.pill_on else R.drawable.pill_off)
         setPadding(dp(14), 0, dp(14), 0); minHeight = dp(44); setOnClickListener { onTap() }
     }
 
@@ -99,24 +91,24 @@ open class DashActivity : Activity() {
         tabs.removeAllViews()
         sections().forEach { s ->
             val n = if (s == "Layout") shown.size else shown.count { Tiles.group(state[it].first) == s }
-            tabs.addView(chip(if (n > 0) "${s.uppercase()} $n" else s.uppercase(), s == tab) { tab = s; draw() }, LinearLayout.LayoutParams(-2, dp(44)).apply { rightMargin = dp(8) })
+            tabs.addView(chip(if (n > 0) "$s $n" else s, s == tab) { tab = s; draw() }, LinearLayout.LayoutParams(-2, dp(44)).apply { rightMargin = dp(8) })
         }
         col.removeAllViews()
         if (tab == "Layout") {
-            col.addView(txt("Shown on the widget, in this order. Live tiles come first, then buttons.", DIM, 13f).apply { setPadding(0, dp(4), 0, dp(10)) })
+            col.addView(txt("Shown on the widget, in this order. Live tiles come first, then buttons.", DIM, 15f).apply { setPadding(0, dp(4), 0, dp(10)) })
             shown.forEachIndexed { pos, i ->
                 col.addView(row(state[i].first, true,
                     if (pos > 0) { { state.add(shown[pos - 1], state.removeAt(i)); draw() } } else null,
                     if (pos < shown.size - 1) { { state.add(shown[pos + 1], state.removeAt(i)); draw() } } else null))
             }
-            if (shown.isEmpty()) col.addView(txt("Nothing yet. Open a section and switch something on.", DIM, 13f))
+            if (shown.isEmpty()) col.addView(txt("Nothing yet. Open a section and switch something on.", DIM, 15f))
             return
         }
         val items = state.indices.filter { Tiles.group(state[it].first) == tab }
         items.forEach { i -> col.addView(row(state[i].first, state[i].second, null, null)) }
         if (tab == "Shortcuts") {
-            col.addView(txt("YOUR OWN SHORTCUTS", AMBER, 14f, true).apply { setPadding(0, dp(20), 0, dp(4)) })
-            col.addView(txt("Give a short name and a Torn page path, for example /bazaar.php or /page.php?sid=slots. Then switch the shortcut ON above. Only torn.com pages work.", DIM, 13f))
+            col.addView(Ui.title(this, "Your own shortcuts", 22f).apply { setPadding(0, dp(20), 0, dp(4)) })
+            col.addView(txt("Give a short name and a Torn page path, for example /bazaar.php or /page.php?sid=slots. Then switch the shortcut ON above. Only torn.com pages work.", DIM, 15f))
             for (i in 0 until 4) {
                 val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
                 line.addView(field("Name", names[i]) { names[i] = it }, LinearLayout.LayoutParams(0, -2, 1f))
