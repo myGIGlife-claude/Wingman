@@ -17,10 +17,17 @@ const js = `(async () => {
   out.noKey = JSON.parse((await PDA_httpGet('https://api.torn.com/v2/user?key=WingmanAppKey000')).responseText).error.code === 2;
   return out;
 })()`;
-w.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: js, awaitPromise: true, returnByValue: true } }));
-const r = await Promise.race([new Promise(ok => { w.onmessage = e => { const m = JSON.parse(e.data); if (m.id === 1) ok(m.result); }; }), new Promise(ok => setTimeout(ok, 40000, 'timeout'))]);
-const v = r.result?.value;
-console.log(JSON.stringify(v ?? r));
 // An open Fold must get Torn's full page (above 1000 wide), a phone its phone page.
-const width = process.argv[2] === 'fold' ? v?.width > 1000 : v?.width < 600;
-process.exit(v && width && v.saved && v.read && v.tornRefused && v.noKey ? 0 : 1);
+const good = v => v && (process.argv[2] === 'fold' ? v.width > 1000 : v.width < 600) && v.saved && v.read && v.tornRefused && v.noKey;
+// Three tries: Torn's page can reload under the check, and ffscouter.com can fail to answer. A broken bridge fails all three.
+let ok = false;
+for (let id = 1; id <= 3 && !ok; id++) {
+  if (id > 1) await new Promise(r => setTimeout(r, 5000));
+  const answer = new Promise(done => { w.onmessage = e => { const x = JSON.parse(e.data); if (x.id === id) done(x); }; });
+  w.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: js, awaitPromise: true, returnByValue: true } }));
+  const m = await Promise.race([answer, new Promise(done => setTimeout(done, 30000, { error: 'no answer in 30 seconds' }))]);
+  const wrong = m.error ?? m.result.exceptionDetails?.exception;
+  console.log(`try ${id}:`, JSON.stringify(wrong ? { error: wrong.description ?? wrong.value ?? wrong.message ?? wrong } : m.result.result.value));
+  ok = !wrong && !!good(m.result.result.value);
+}
+process.exit(ok ? 0 : 1);
