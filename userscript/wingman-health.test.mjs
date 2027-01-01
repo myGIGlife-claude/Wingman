@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 const mod = { exports: {} };
 const source = readFileSync(new URL('./wingman-health.user.js', import.meta.url), 'utf8');
 new Function('module', 'document', source)(mod, undefined);
-const { short, gymPlan, gymWords, pointsAt, lossAt, rehabPlan, nextDecay, waitUntil, xanaxLeft, lossFrom, perksFrom, medPlan, medWords, span } = mod.exports;
+const { short, gymPlan, gymWords, pointsAt, lossAt, rehabPlan, nextDecay, waitUntil, xanaxLeft, lossFrom, perksFrom, medPlan, medWords, span, odPlans } = mod.exports;
 
 test('the script never presses anything and holds the key text once', () => {
   assert.doesNotMatch(source, /\.click\(|\.submit\(|dispatchEvent/);
@@ -88,3 +88,11 @@ test('med plan: least cooldown that gets you out, within the limit', () => {
 });
 
 test('time spans', () => assert.deepEqual([30, 3700, 90000].map(span), ['1m', '1h 2m', '1d 1h']));
+
+test('insurance: only complete plans for the chosen drug are shown', () => {
+  const plan = (item, more = {}, pay = {}) => ({ name: '2 Hour', max_multiplier: 20, duration_label: '2 hours', standard_payout_xanax: 33, overdose_payout_xanax: 39, covered_item: { item_id: item }, payment: { recipient_player_id: 5, recipient_name: 'Ann', xanax_quantity: 1, message: 'insurance:xanax', ...pay }, ...more });
+  const good = odPlans({ plans: [plan(206), plan(197)] }, 206);
+  assert.deepEqual(good, [{ name: '2 Hour', lasts: '2 hours', most: 20, pays: 33, paysMore: 39, cost: 1, to: 'Ann', toId: 5, message: 'insurance:xanax' }]);
+  for (const bad of [plan(206, {}, { recipient_player_id: null }), plan(206, {}, { xanax_quantity: 0 }), plan(206, {}, { message: '' }), plan(206, { payment: null }), null]) assert.deepEqual(odPlans({ plans: [bad] }, 206), []);
+  assert.deepEqual(odPlans({ error: 'x' }, 206), []);
+});
