@@ -46,7 +46,9 @@ now() { # name, minutes since the last update, facts
   node infra/try-now.mjs "$2" "$3" > /tmp/wingman.xml && adb push /tmp/wingman.xml /data/local/tmp/wingman.xml >/dev/null
   adb shell "run-as com.wingman.app sh -c 'mkdir -p shared_prefs; cat /data/local/tmp/wingman.xml > shared_prefs/wingman.xml'"
   adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.wingman.app/.MainActivity >/dev/null; sleep 4; shot "now-$1"; }
-now fly 0 '{"phase":"home","next":"fly","flyOkUntil":4470,"ocReadyAt":36000}'; see "Fly to Japan"; see "Coming up"; adb shell input swipe 400 1500 400 300; sleep 1; shot now-bottom
+now fly 0 '{"phase":"home","next":"fly","flyOkUntil":4470,"ocReadyAt":36000}'; see "Fly to Japan"; see "Coming up"
+adb shell dumpsys activity recents | tr -d '\r' | grep -E "Recent #.*:com\.wingman\.app\}" && fail "opening the app leaves an empty card in the recent apps"
+adb shell input swipe 400 1500 400 300; sleep 1; shot now-bottom
 now buy 0 '{"phase":"abroad","leaveBy":2290,"buyMax":29}'; see "Buy 29 Counterfeit Manga"; see "I bought it"
 now stay 0 '{"phase":"abroad","landedAt":-3600,"leaveBy":30000,"ocReadyAt":40000,"buyMax":29}'; see "You can stay in Japan for"
 now leave 0 '{"phase":"abroad","leaveBy":250,"buyMax":29}'; see "Fly home now"
