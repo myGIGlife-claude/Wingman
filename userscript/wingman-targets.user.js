@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Targets
 // @namespace    ocrp.torn
-// @version      1.0.0
+// @version      1.1.0
 // @description  Torn PDA: fair fight numbers next to player names, a bounty finder with a watch list for people leaving hospital, and hospital countdowns, sorting and filters on the war page. Never attacks for you.
 // @match        https://www.torn.com/*
 // @grant        none
@@ -433,7 +433,9 @@
   let barDrawn = '';
   function drawWatch() {
     if (!watch.length) { bar.remove(); barDrawn = ''; return; }
-    if (!bar.isConnected) document.body.append(bar);
+    const spot = document.querySelector('.content-wrapper');
+    if (!spot) return;
+    if (!spot.contains(bar)) spot.prepend(bar);
     const state = JSON.stringify(watch);
     if (state === barDrawn) return;
     barDrawn = state;
@@ -569,7 +571,7 @@
 .wmtg-war{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0;padding:8px 10px;border-left:4px solid #ffb627;border-radius:4px}
 .wmtg-war>label:not(.wmtg-check){flex:1 1 120px}
 .wmtg-war p{flex-basis:100%;margin:0}
-.wmtg-watch{position:fixed;left:8px;right:8px;bottom:64px;z-index:99999;max-width:420px;border:1px solid #6d6750;border-radius:6px;overflow:hidden}
+.wmtg-watch{clear:both;margin:8px 0;border:1px solid #6d6750;border-left:4px solid #ffb627;border-radius:4px;overflow:hidden}
 .wmtg-watch>div{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 10px}
 .wmtg-watch>div+div{border-top:1px solid #2d2b22}
 .wmtg-watch>div>span{flex:1;min-width:0}

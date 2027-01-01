@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Bazaar
 // @namespace    ocrp.torn
-// @version      1.9.0
+// @version      1.10.0
 // @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), skips a single cheap listing far below the rest, undercuts by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more, with links to the shop and to the cheap listing. Shop deals lists everything selling in bazaars for less than a city shop pays. Sell to shops lists your own items that a city shop pays more for, and every shop page shows what to sell there. Update prices on "Manage your Bazaar" reprices what you already have listed. You check it and tap Torn's own button.
 // @match        https://www.torn.com/bazaar.php*
 // @match        https://www.torn.com/shops.php*
@@ -494,6 +494,10 @@
     panel.setAttribute('aria-label', 'Sell here');
     panel.innerHTML = '<button type="button" class="wmbz-head" aria-expanded="true"></button><div class="wmbz-list"></div><div class="wmbz-links"><a>Back to my list</a></div>';
     const [head, list, foot] = panel.children;
+    const box = document.createElement('div');
+    box.className = 'wmbz-in';
+    box.append(panel);
+    const place = () => { const page = document.querySelector('.content-wrapper'); if (page && !page.contains(box)) page.prepend(box); };
     foot.firstChild.href = 'https://www.torn.com/bazaar.php#/add'; // same tab: the bazaar reopens the list
     foot.firstChild.addEventListener('click', () => store(REOPEN, now()));
     head.addEventListener('click', () => {
@@ -506,7 +510,6 @@
     function draw() {
       const left = sellHere(saved, shop, loadWent(), saved.at); // stays up for the whole visit
       const any = saved.items.some(i => i.shop === shop);
-      document.body.style.paddingBottom = left.length ? '45vh' : '120px'; // room to scroll the shop clear of the panel
       head.textContent = !any ? 'Nothing of yours to sell here' : left.length ? `Sell here: ${left.length} item${left.length > 1 ? 's' : ''}, +${money(left.reduce((n, i) => n + i.gain, 0))}` : 'All sold here';
       list.replaceChildren(...left.map(i => {
         const row = document.createElement('div');
@@ -539,10 +542,11 @@
     let timer;
     new MutationObserver(ms => {
       if (ms.every(m => panel.contains(m.target))) return;
+      place();
       clearTimeout(timer);
       timer = setTimeout(() => saved && mark(sellHere(saved, shop, loadWent(), saved.at)), 1000); // let Torn finish redrawing its list
     }).observe(document.body, { childList: true, subtree: true });
-    ui.append(panel);
+    place();
 
     // No list from the last hour: make one here, so any way into the shop works.
     async function find() {
@@ -610,7 +614,7 @@
 .wmbz-host{display:flex!important;align-items:center;gap:4px}
 .wmbz-host>.t-overflow{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wmbz-btns{display:flex;flex:none;gap:6px;margin:0 6px 0 auto;position:relative;z-index:5}
-.wmbz-btns button,#wmbz form button{font:bold 13px/1 Arial,sans-serif;color:#17160f;background:#ffb627;border:0;border-radius:4px;cursor:pointer}
+.wmbz-btns button,:is(#wmbz,.wmbz-in) form button{font:bold 13px/1 Arial,sans-serif;color:#17160f;background:#ffb627;border:0;border-radius:4px;cursor:pointer}
 .wmbz-btns button{min-width:48px;height:30px;padding:0 8px}
 .wmbz-btns button+button{color:#ffb627;background:#17160f;box-shadow:inset 0 0 0 1px #ffb627}
 .wmbz-btns button:disabled{opacity:.6}
@@ -622,45 +626,45 @@
 .wmbz-manage button:nth-child(3){color:#17160f;background:#ffb627;border-radius:4px;padding:0 10px}
 @media (max-width:480px){.wmbz-top button{padding:0 4px;font-size:12px}.wmbz-top span{display:none}.wmbz-top button:first-letter{text-transform:uppercase}}
 @media (max-width:380px){.wmbz-top i{display:none}}
-#wmbz{font:14px/1.4 Arial,sans-serif;color:#ede7d3}
-#wmbz [hidden]{display:none!important}
-#wmbz .wmbz-msg{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:99999;box-sizing:border-box;width:min(480px,calc(100vw - 24px));display:flex;align-items:center;gap:8px;padding:12px 6px 12px 16px;font-size:18px;background:#17160f;border:1px solid #57523f;border-left:5px solid #b5e35c;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.6);cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
-#wmbz .wmbz-msg.warn{border-left-color:#ff5f3c}
-#wmbz .wmbz-body{flex:1;min-width:0}
-#wmbz .wmbz-links{display:flex;flex-wrap:wrap;gap:8px}
-#wmbz .wmbz-links a{display:flex;align-items:center;min-height:44px;margin-top:10px;padding:0 12px;box-sizing:border-box;font:bold 15px/1.2 Arial,sans-serif;color:#17160f;background:#ffb627;border-radius:4px;text-decoration:none}
-#wmbz .wmbz-msg a+a,#wmbz .wmbz-list a:last-child{color:#ffb627;background:none;box-shadow:inset 0 0 0 1px #ffb627}
-#wmbz .wmbz-msg button{flex:none;width:44px;height:44px;font-size:18px;color:inherit;background:none;border:0;cursor:pointer}
-#wmbz dialog{width:min(340px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;margin:auto;padding:16px;color:#ede7d3;background:#17160f;border:1px solid #2d2b22;border-radius:6px}
-#wmbz dialog::backdrop{background:rgba(0,0,0,.6)}
-#wmbz fieldset{margin:0 0 14px;padding:0;border:0}
-#wmbz legend{padding:0;font-weight:bold}
-#wmbz p{margin:0 0 14px;color:#b5ae98}
-#wmbz .wmbz-err{color:#ff8f75}
-#wmbz label{display:block;margin-bottom:14px}
-#wmbz fieldset label{display:flex;align-items:center;gap:10px;min-height:44px;margin:0}
-#wmbz label span{display:flex;gap:8px}
-#wmbz input,#wmbz select{box-sizing:border-box;width:100%;height:44px;margin-top:4px;padding:0 10px;font-size:16px;color:#17160f;background:#fff;border:0;border-radius:4px}
-#wmbz input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:#ffb627}
-#wmbz select{width:72px;flex:none}
-#wmbz form button{width:100%;height:44px}
-#wmbz .wmbz-deals{width:min(480px,calc(100vw - 24px))}
-#wmbz .wmbz-deals b{font-size:16px}
-#wmbz .wmbz-list{max-height:55vh;overflow:auto;margin-bottom:14px}
-#wmbz .wmbz-list>div{padding:4px 0 10px;border-top:1px solid #2d2b22}
-#wmbz .wmbz-list button{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;height:auto;min-height:44px;padding:8px 0;font:14px/1.3 Arial,sans-serif;text-align:left;color:#ede7d3;background:none}
-#wmbz .wmbz-list i{font-style:normal;font-weight:bold;color:#b5e35c}
-#wmbz .wmbz-list span{width:100%;color:#b5ae98}
-#wmbz .wmbz-list a{margin-top:4px}
-#wmbz .wmbz-shop{position:fixed;left:0;right:0;bottom:0;z-index:99998;box-sizing:border-box;max-width:600px;margin:auto;padding:0 12px 10px;background:#17160f;border:1px solid #57523f;border-bottom:0;border-radius:8px 8px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.6)}
-#wmbz .wmbz-head{display:block;width:100%;min-height:44px;padding:0;font:bold 16px/1.3 Arial,sans-serif;text-align:left;color:#ffb627;background:none;border:0;cursor:pointer}
-#wmbz .wmbz-head::after{content:'▾';float:right}
-#wmbz .wmbz-head[aria-expanded=false]::after{content:'▴'}
-#wmbz .wmbz-shop .wmbz-list{max-height:28vh;margin:0}
-#wmbz .wmbz-shop .wmbz-list>div{display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:center;padding:6px 0}
-#wmbz .wmbz-shop .wmbz-list i{text-align:right}
-#wmbz .wmbz-shop .wmbz-list button{justify-content:center;align-content:center;min-width:72px;padding:0 12px;font-weight:bold;color:#ffb627;border:1px solid #ffb627;border-radius:4px;cursor:pointer}
-#wmbz .wmbz-shop .wmbz-links a{flex:1;justify-content:center;margin-top:8px}
+#wmbz,.wmbz-in{font:14px/1.4 Arial,sans-serif;color:#ede7d3}
+:is(#wmbz,.wmbz-in) [hidden]{display:none!important}
+:is(#wmbz,.wmbz-in) .wmbz-msg{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:99999;box-sizing:border-box;width:min(480px,calc(100vw - 24px));display:flex;align-items:center;gap:8px;padding:12px 6px 12px 16px;font-size:18px;background:#17160f;border:1px solid #57523f;border-left:5px solid #b5e35c;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.6);cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
+:is(#wmbz,.wmbz-in) .wmbz-msg.warn{border-left-color:#ff5f3c}
+:is(#wmbz,.wmbz-in) .wmbz-body{flex:1;min-width:0}
+:is(#wmbz,.wmbz-in) .wmbz-links{display:flex;flex-wrap:wrap;gap:8px}
+:is(#wmbz,.wmbz-in) .wmbz-links a{display:flex;align-items:center;min-height:44px;margin-top:10px;padding:0 12px;box-sizing:border-box;font:bold 15px/1.2 Arial,sans-serif;color:#17160f;background:#ffb627;border-radius:4px;text-decoration:none}
+:is(#wmbz,.wmbz-in) .wmbz-msg a+a,:is(#wmbz,.wmbz-in) .wmbz-list a:last-child{color:#ffb627;background:none;box-shadow:inset 0 0 0 1px #ffb627}
+:is(#wmbz,.wmbz-in) .wmbz-msg button{flex:none;width:44px;height:44px;font-size:18px;color:inherit;background:none;border:0;cursor:pointer}
+:is(#wmbz,.wmbz-in) dialog{width:min(340px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;margin:auto;padding:16px;color:#ede7d3;background:#17160f;border:1px solid #2d2b22;border-radius:6px}
+:is(#wmbz,.wmbz-in) dialog::backdrop{background:rgba(0,0,0,.6)}
+:is(#wmbz,.wmbz-in) fieldset{margin:0 0 14px;padding:0;border:0}
+:is(#wmbz,.wmbz-in) legend{padding:0;font-weight:bold}
+:is(#wmbz,.wmbz-in) p{margin:0 0 14px;color:#b5ae98}
+:is(#wmbz,.wmbz-in) .wmbz-err{color:#ff8f75}
+:is(#wmbz,.wmbz-in) label{display:block;margin-bottom:14px}
+:is(#wmbz,.wmbz-in) fieldset label{display:flex;align-items:center;gap:10px;min-height:44px;margin:0}
+:is(#wmbz,.wmbz-in) label span{display:flex;gap:8px}
+:is(#wmbz,.wmbz-in) input,:is(#wmbz,.wmbz-in) select{box-sizing:border-box;width:100%;height:44px;margin-top:4px;padding:0 10px;font-size:16px;color:#17160f;background:#fff;border:0;border-radius:4px}
+:is(#wmbz,.wmbz-in) input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:#ffb627}
+:is(#wmbz,.wmbz-in) select{width:72px;flex:none}
+:is(#wmbz,.wmbz-in) form button{width:100%;height:44px}
+:is(#wmbz,.wmbz-in) .wmbz-deals{width:min(480px,calc(100vw - 24px))}
+:is(#wmbz,.wmbz-in) .wmbz-deals b{font-size:16px}
+:is(#wmbz,.wmbz-in) .wmbz-list{max-height:55vh;overflow:auto;margin-bottom:14px}
+:is(#wmbz,.wmbz-in) .wmbz-list>div{padding:4px 0 10px;border-top:1px solid #2d2b22}
+:is(#wmbz,.wmbz-in) .wmbz-list button{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;height:auto;min-height:44px;padding:8px 0;font:14px/1.3 Arial,sans-serif;text-align:left;color:#ede7d3;background:none}
+:is(#wmbz,.wmbz-in) .wmbz-list i{font-style:normal;font-weight:bold;color:#b5e35c}
+:is(#wmbz,.wmbz-in) .wmbz-list span{width:100%;color:#b5ae98}
+:is(#wmbz,.wmbz-in) .wmbz-list a{margin-top:4px}
+:is(#wmbz,.wmbz-in) .wmbz-shop{clear:both;box-sizing:border-box;margin:8px 0;padding:0 12px 10px;background:#17160f;border:1px solid #57523f;border-left:4px solid #ffb627;border-radius:5px}
+:is(#wmbz,.wmbz-in) .wmbz-head{display:block;width:100%;min-height:44px;padding:0;font:bold 16px/1.3 Arial,sans-serif;text-align:left;color:#ffb627;background:none;border:0;cursor:pointer}
+:is(#wmbz,.wmbz-in) .wmbz-head::after{content:'▴';float:right}
+:is(#wmbz,.wmbz-in) .wmbz-head[aria-expanded=false]::after{content:'▾'}
+:is(#wmbz,.wmbz-in) .wmbz-shop .wmbz-list{max-height:28vh;margin:0}
+:is(#wmbz,.wmbz-in) .wmbz-shop .wmbz-list>div{display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:center;padding:6px 0}
+:is(#wmbz,.wmbz-in) .wmbz-shop .wmbz-list i{text-align:right}
+:is(#wmbz,.wmbz-in) .wmbz-shop .wmbz-list button{justify-content:center;align-content:center;min-width:72px;padding:0 12px;font-weight:bold;color:#ffb627;border:1px solid #ffb627;border-radius:4px;cursor:pointer}
+:is(#wmbz,.wmbz-in) .wmbz-shop .wmbz-links a{flex:1;justify-content:center;margin-top:8px}
 .wmbz-pick{outline:2px solid #ffb627!important;outline-offset:-2px}`;
   document.head.appendChild(style);
   document.body.appendChild(ui);

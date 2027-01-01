@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman
 // @namespace    ocrp.torn
-// @version      1.1.5
+// @version      1.2.0
 // @description  Torn PDA helper: OC countdown, "does a trip fit before my OC?" check, foreign stock watch with restock alarm, and a home checklist (Xanax, gym, crimes). Reads the API only. Every game action stays your tap.
 // @match        https://www.torn.com/*
 // @grant        GM_xmlhttpRequest
@@ -62,7 +62,7 @@
   const DEFAULTS = {
     dest: 'mex', item: '', method: 'standard',
     shopMin: 3, safetyMin: 10, flyBufferMin: 90, capacity: 29, backend: '', secret: '', poll: 60,
-    xanax: true, sound: true, side: 'left', key: '',
+    xanax: true, sound: true, key: '',
   };
 
   /* ------------------------------------------------------------------ */
@@ -224,7 +224,7 @@
     user: null, oc: undefined, ocErr: null, err: null,
     fetchedAt: 0, offset: 0, lastTornPoll: 0, polling: false,
     yata: load('yata', null), yataTried: load('yataTried', 0), yataErr: null, yataPolling: false,
-    open: load('open', false), settings: false, banner: null,
+    open: false, settings: false, banner: null,
     plan: null, root: null, lastMain: '', lastPill: '', firstHL: null, scrolled: {},
   };
 
@@ -445,7 +445,7 @@
   function alarm(title, body, level) {
     S.banner = { title, body, level };
     S.open = true;
-    save('open', true);
+
     if (S.cfg.sound) beep(level === 'loud' ? 4 : 1);
     try { if (navigator.vibrate) navigator.vibrate(level === 'loud' ? [300, 120, 300, 120, 500] : [180]); } catch (e) { /* no vibration */ }
     flashTitle(title);
@@ -624,11 +624,17 @@
     });
   }
 
+  // The board is a row at the top of Torn's own page, never a box floating over it.
+  function place() {
+    const page = document.querySelector('.content-wrapper');
+    if (page && !page.contains(S.root)) page.prepend(S.root);
+  }
+
   function render() {
     if (!S.root) return;
     const p = S.plan;
     S.root.classList.toggle('is-open', !!S.open);
-    S.root.classList.toggle('side-right', S.cfg.side === 'right');
+    place();
     const pill = pillHTML(p);
     if (pill !== S.lastPill) { S.root.querySelector('.ocrp-pill').innerHTML = pill; S.lastPill = pill; }
     const main = S.root.querySelector('.ocrp-main');
@@ -660,7 +666,7 @@
       + `<label>Wingman backend URL (optional)<input name="backend" value="${esc(c.backend)}" placeholder="https://wingman.mygiglife.workers.dev" autocomplete="off"></label>`
       + `<label>Wingman app secret (optional)<input name="secret" type="password" value="${esc(c.secret)}" autocomplete="off"></label>`
       + `<div class="ocrp-row2"><label>Check Torn every (sec)<input name="poll" type="number" inputmode="numeric" min="30" max="600" value="${c.poll}"></label>`
-      + `<label>Panel side<select name="side">${opts([['left', 'Left'], ['right', 'Right']], c.side)}</select></label></div>`
+      + `</div>`
       + `<label class="ocrp-chk"><input type="checkbox" name="xanax"${c.xanax ? ' checked' : ''}> Xanax step when drug cooldown is up</label>`
       + `<label class="ocrp-chk"><input type="checkbox" name="sound"${c.sound ? ' checked' : ''}> Alarm sound</label>`
       + (hasPdaKey()
@@ -688,7 +694,6 @@
     c.backend = v('backend').value.trim().replace(/\/+$/, '');
     c.secret = v('secret').value.trim();
     c.poll = clamp(v('poll').value, 30, 600, DEFAULTS.poll);
-    c.side = v('side').value;
     c.xanax = v('xanax').checked;
     c.sound = v('sound').checked;
     if (v('key')) c.key = v('key').value.trim();
@@ -819,8 +824,8 @@
     if (!a) return; // plain links navigate normally
     ev.preventDefault();
     const act = a.dataset.act;
-    if (act === 'open') { S.open = true; save('open', true); }
-    else if (act === 'close') { S.open = false; save('open', false); }
+    if (act === 'open') { S.open = true; }
+    else if (act === 'close') { S.open = false; }
     else if (act === 'refresh') { if (now() - S.lastTornPoll > 5) pollTorn(); if (now() - S.yataTried > 15) pollYata(); }
     else if (act === 'settings') { S.settings = true; renderSettings(); }
     else if (act === 'cancel') { S.settings = false; }
@@ -831,7 +836,7 @@
     else if (act === 'dismiss') { S.banner = null; }
     else if (act === 'jump') {
       applyHighlights();
-      if (S.firstHL) { S.open = false; save('open', false); try { S.firstHL.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* ignore */ } }
+      if (S.firstHL) { S.open = false; try { S.firstHL.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* ignore */ } }
       else S.banner = { title: 'Not on this page', body: 'Open the shop page first, then tap Find on page.', level: 'soft' };
     }
     S.lastMain = '';
@@ -853,19 +858,18 @@
 
   const CSS = `
 #ocrp-root{--b:#0e0e0c;--p:#17160f;--l:#2d2b22;--amber:#ffb627;--amber2:#b9800f;--paper:#ede7d3;--dim:#908975;--go:#b5e35c;--stop:#ff5f3c;
-position:fixed;left:10px;bottom:64px;z-index:2147483000;font:12.5px/1.4 ui-monospace,SFMono-Regular,"Roboto Mono","Droid Sans Mono",Menlo,Consolas,monospace;color:var(--paper);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;text-align:left}
-#ocrp-root.side-right{left:auto;right:10px}
+position:relative;clear:both;margin:8px 0;font:12.5px/1.4 ui-monospace,SFMono-Regular,"Roboto Mono","Droid Sans Mono",Menlo,Consolas,monospace;color:var(--paper);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;text-align:left}
 #ocrp-root *{box-sizing:border-box}
 #ocrp-root button{font:inherit;color:inherit;background:none;border:0;margin:0;cursor:pointer}
 #ocrp-root .ocrp-panel{display:none}
 #ocrp-root.is-open .ocrp-panel{display:block}
 #ocrp-root.is-open .ocrp-pill{display:none}
-#ocrp-root .ocrp-pill{display:flex;align-items:center;gap:7px;max-width:calc(100vw - 20px);padding:9px 12px;background:var(--b);border:1px solid var(--l);border-left:3px solid var(--amber);border-radius:3px;box-shadow:0 6px 20px rgba(0,0,0,.5);font-size:11px;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;overflow:hidden;cursor:pointer}
+#ocrp-root .ocrp-pill{display:flex;align-items:center;gap:7px;box-sizing:border-box;width:100%;min-height:40px;padding:9px 12px;background:var(--b);border:1px solid var(--l);border-left:3px solid var(--amber);border-radius:5px;font-size:12px;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;overflow:hidden;cursor:pointer}
 #ocrp-root .ocrp-pill b{color:var(--amber)}
 #ocrp-root .sep{color:var(--dim)}
 #ocrp-root.alarm .ocrp-pill{animation:ocrp-blink 1s steps(2) 8}
-#ocrp-root .ocrp-panel{width:min(360px,calc(100vw - 20px));max-height:74vh;overflow-y:auto;overscroll-behavior:contain;background:var(--b);border:1px solid var(--l);border-radius:5px;box-shadow:0 14px 36px rgba(0,0,0,.6)}
-#ocrp-root .ocrp-head{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:6px 4px 6px 12px;background:var(--b);border-bottom:1px solid var(--l)}
+#ocrp-root .ocrp-panel{background:var(--b);border:1px solid var(--l);border-radius:5px;overflow:hidden}
+#ocrp-root .ocrp-head{display:flex;justify-content:space-between;align-items:center;padding:6px 4px 6px 12px;background:var(--b);border-bottom:1px solid var(--l)}
 #ocrp-root .ocrp-title{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--amber)}
 #ocrp-root .ocrp-dot{width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 8px var(--amber)}
 #ocrp-root .ocrp-icons{display:flex}
@@ -946,7 +950,6 @@ position:fixed;left:10px;bottom:64px;z-index:2147483000;font:12.5px/1.4 ui-monos
     root.id = 'ocrp-root';
     root.innerHTML = '<div class="ocrp-pill" data-act="open" role="button" aria-label="Open OC Run Board"></div>'
       + '<div class="ocrp-panel"><div class="ocrp-main"></div><div class="ocrp-settings" hidden></div></div>';
-    document.body.appendChild(root);
     root.addEventListener('click', onClick);
     root.addEventListener('pointerdown', unlockAudio, { passive: true });
     S.root = root;
@@ -957,7 +960,6 @@ position:fixed;left:10px;bottom:64px;z-index:2147483000;font:12.5px/1.4 ui-monos
       for (const k of ['dest', 'item', 'method', 'shopMin', 'safetyMin', 'capacity', 'flyBufferMin', 'xanax']) if (r[k] !== undefined) S.cfg[k] = r[k];
       save('cfg', S.cfg); afterUpdate();
     });
-    if (!S.cfg.item && !S.user) { S.open = true; }
     afterUpdate();
     observePage();
     setInterval(tick, 1000);
