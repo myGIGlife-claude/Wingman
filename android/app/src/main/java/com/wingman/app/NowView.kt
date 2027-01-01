@@ -49,7 +49,7 @@ class NowView(c: Context, private val act: Act) : ScrollView(c) {
         background = press(shape(fill, 10, line), (ink and 0xFFFFFF) or 0x33000000)
         if (icon != 0) { // next to the words, not at the far edge
             val d = resources.getDrawable(icon, null).mutate().apply { setTint(ink); setBounds(0, 0, dp(22), dp(22)) }
-            text = android.text.SpannableString("  $t").apply { setSpan(android.text.style.ImageSpan(d, if (android.os.Build.VERSION.SDK_INT >= 29) android.text.style.ImageSpan.ALIGN_CENTER else android.text.style.ImageSpan.ALIGN_BOTTOM), 0, 1, 0) }
+            text = android.text.SpannableString("   $t").apply { setSpan(android.text.style.ImageSpan(d, if (android.os.Build.VERSION.SDK_INT >= 29) android.text.style.ImageSpan.ALIGN_CENTER else android.text.style.ImageSpan.ALIGN_BOTTOM), 0, 1, 0) }
             contentDescription = t
         }
         setOnClickListener { tap(this) }; asButton()

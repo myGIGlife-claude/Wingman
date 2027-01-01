@@ -31,13 +31,14 @@ adb forward tcp:9333 "localabstract:webview_devtools_remote_$(adb shell pidof co
 node infra/try-page.mjs || fail "page bridge"
 adb shell am start -W -n com.wingman.app/.MainActivity >/dev/null; sleep 3; shot 8-main
 
+adb shell pm grant com.wingman.app android.permission.POST_NOTIFICATIONS
 # The Now screen in each situation, with made-up data put straight into the test phone's settings (debug build only).
 now() { # name, minutes since the last update, facts
   adb shell am force-stop com.wingman.app
   node infra/try-now.mjs "$2" "$3" > /tmp/wingman.xml && adb push /tmp/wingman.xml /data/local/tmp/wingman.xml >/dev/null
   adb shell "run-as com.wingman.app sh -c 'mkdir -p shared_prefs; cat /data/local/tmp/wingman.xml > shared_prefs/wingman.xml'"
   adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.wingman.app/.MainActivity >/dev/null; sleep 4; shot "now-$1"; }
-now fly 0 '{"phase":"home","next":"fly","flyOkUntil":4470,"ocReadyAt":28800}'; see "Fly to Japan"; see "Coming up"
+now fly 0 '{"phase":"home","next":"fly","flyOkUntil":4470,"ocReadyAt":28800}'; see "Fly to Japan"; see "Coming up"; adb shell input swipe 400 1500 400 300; sleep 1; shot now-bottom
 now buy 0 '{"phase":"abroad","leaveBy":2290,"buyMax":29}'; see "Buy 29 Counterfeit Manga"; see "I bought it"
 now leave 0 '{"phase":"abroad","leaveBy":250,"buyMax":29}'; see "Fly home now"
 now oc 0 '{"phase":"home","ocNow":true}'; see "Your OC is ready"
