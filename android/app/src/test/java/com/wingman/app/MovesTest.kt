@@ -69,6 +69,18 @@ class MovesTest {
         }
     }
 
+    @Test fun severalTripsAreCountedAndTheLastOneGetsTheClock() {
+        val stay = 3 * 3600L; val trip = 2 * 9450 + stay; val oc = now + 5 * trip + 1800 // room for exactly five, with the half hour to spare
+        val lock = oc - trip - 1800
+        fun at(t: Long, next: String) = Moves.now(home("next" to next, "flyOkUntil" to lock, "ocReadyAt" to oc), t, stay)
+        val gym = at(now, "gym"); assertEquals("5", gym.word); assertNull(gym.until)
+        assertEquals("Train in the gym. 5 Japan trips fit before your OC", gym.short); assertEquals(Moves.GYM, gym.url)
+        assertEquals("4", at(now + 1, "gym").word) // one second too late for five
+        val fly = at(now, "fly"); assertEquals("Fly to Japan. 5 trips fit before your OC", fly.short); assertEquals(Moves.TRAVEL, fly.url)
+        assertEquals("2", at(lock - trip, "fly").word)
+        assertEquals(lock, at(lock - trip + 1, "fly").until); assertEquals(0, Moves.trips(lock, 9450, stay, lock + 1)); assertEquals(0, Moves.trips(lock, 0, stay, now))
+    }
+
     @Test fun countdownFormat() {
         assertEquals("1:04:09", Moves.countdown(3849)); assertEquals("4:09", Moves.countdown(249)); assertEquals("0:00", Moves.countdown(-5))
     }
