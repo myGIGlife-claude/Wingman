@@ -988,8 +988,8 @@ position:relative;clear:both;margin:8px 0;font:12.5px/1.4 ui-monospace,SFMono-Re
 .ocrp-trip{clear:both;margin:10px 0;padding:12px;font:bold 15px/1.4 Arial,sans-serif;color:#14120a;background:#ffb627;border-radius:4px}
 .ocrp-trip[data-state=no]{color:#fff;background:#a8321a}
 .ocrp-trip[data-state=unknown]{color:#ede7d3;background:#2d2b22}
-.ocrp-hl{outline:2px solid #ffb627 !important;outline-offset:2px !important;border-radius:3px;animation:ocrp-pulse 1.4s ease-in-out infinite}
-@keyframes ocrp-pulse{0%,100%{box-shadow:0 0 0 4px rgba(255,182,39,.28)}50%{box-shadow:0 0 0 10px rgba(255,182,39,.05)}}
+.ocrp-hl{color:#ffb627!important}
+:is(li,tr,[role=row]).ocrp-hl{background:rgba(255,182,39,.14)!important;box-shadow:inset 4px 0 #ffb627!important}
 `;
 
   function boot() {
