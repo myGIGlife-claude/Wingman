@@ -71,12 +71,12 @@ object Moves {
             else -> null
         }
         val canFly = !Tiles.flyBlocked(f, now)
-        // With time for several trips the number of trips says more than a clock. The last one gets the clock back: then it matters when you leave.
+        // With time for several trips: how many whole round trips still fit, and the time to the OC. For the last one the clock shows when to leave.
         val trips = if (canFly) trips(lock, f.optLong("flySecs"), stay, now) else 0
-        if (trips > 1 && (step != null || next == "fly")) {
+        if (trips > 1 && oc != null && (step != null || next == "fly")) {
             val title = step?.first ?: "Fly to $target"
-            return Move(title, and(step?.second.orEmpty(), "Each trip takes ${Tiles.dur(2 * f.optLong("flySecs") + stay)}, with ${Model.stayWords(stay)} there."), "$title. $trips ${if (step != null) "$target " else ""}trips fit before your OC",
-                label = "$target trips you can make before your OC", word = "$trips", button = step?.third?.second ?: "Open travel page", url = step?.third?.first ?: TRAVEL, icon = if (step == null) R.drawable.i_fly_ink else R.drawable.i_link_ink)
+            return Move(title, and(step?.second.orEmpty(), "Each round trip takes ${Tiles.dur(2 * f.optLong("flySecs") + stay)}, with ${Model.stayWords(stay)} there."), "$title. $trips ${if (step != null) "$target" else "round"} trips, OC in",
+                label = "$trips round trips to $target fit before your OC. It starts in", until = oc, button = step?.third?.second ?: "Open travel page", url = step?.third?.first ?: TRAVEL, icon = if (step == null) R.drawable.i_fly_ink else R.drawable.i_link_ink)
         }
         if (step != null) return Move(step.first, and(step.second, if (canFly && lock != null) "After that, $target still fits." else ocLine), step.first + if (oc == null) "" else if (canFly && lock != null) ", then fly within" else ", OC in",
             label = if (oc == null) "" else if (canFly && lock != null) "To still make a trip, leave within" else "Your OC starts in", until = if (oc == null) null else if (canFly) lock ?: oc else oc, word = if (oc == null) "GO" else "", button = step.third.second, url = step.third.first)
@@ -86,7 +86,7 @@ object Moves {
         return Move("All caught up", and(if (item == null) "Pick an item to buy in Wingman settings to plan trips." else "", ocLine), soon?.title ?: "All caught up", SAND, soon?.let { "${it.title} in" }.orEmpty(), soon?.at, if (soon == null) "OK" else "", "Open Torn", SHOP)
     }
 
-    // Round trips back to back, each with the stay. lock = the last moment to leave for a trip that still makes the OC.
+    // Whole round trips back to back, each with the stay. lock = the last moment to leave for a trip that still makes the OC.
     fun trips(lock: Long?, fly: Long, stay: Long, now: Long): Int = if (lock == null || fly <= 0 || now > lock) 0 else ((lock - now) / (2 * fly + stay) + 1).toInt()
 
     private fun out(title: String, until: Long?, ocLine: String, short: String, now: Long, button: String, url: String, icon: Int) =

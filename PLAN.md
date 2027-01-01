@@ -4,7 +4,7 @@ Last updated: 2027-01-01 21:00 UTC
 Wingman (Torn OC run helper): Cloudflare Worker (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
 
 ## Current task
-v1.43 (code 72), branch `after-1.42`: Jonathan found "then fly within 77:11" unclear; with time for two or more trips the Now screen and the bar say how many trips fit before the OC (flights + his stay, back to back), the last trip keeps the countdown.
+v1.43 (code 72), branch `after-1.42`: Jonathan found "then fly within 77:11" unclear; with time for two or more trips the Now screen and the bar say how many whole round trips fit before the OC (flights + his stay, back to back) next to the time to the OC; the last trip counts down to when to leave.
 
 v1.42 (code 71), published 2027-01-01, PR 19: settings, account, scripts and the widget builders in the approved look (shared pieces in `Ui.kt`: `text`, `title`, `button`, `box`, `page`, switch `Pill`; flat rows `row_line.xml`). Next: alerts inbox and a targets screen from `design/preview/` (both new, need their own data), then script group 5.
 
