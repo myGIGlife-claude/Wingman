@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Look
 // @namespace    wingman.torn
-// @version      1.8.1
+// @version      1.9.0
 // @description  Makes Torn's pages fit phones and open folding phones. Changes only how a page looks.
 // @match        https://www.torn.com/*
 // @run-at       document-end
@@ -55,7 +55,8 @@
 }
 /* The Wingman app on a closed phone: one flat, warm surface instead of Torn's gray gradients, a shorter header, bigger numbers. */
 @media (max-width:600px){
-.wml-app body.dark-mode{background-color:#121210!important;--default-bg-panel-color:#1f1e1a;--default-bg-panel-active-color:#2b2923;--panel-bg-color:#1f1e1a;--bg-gray-e8-color:#2b2923;--default-panel-divider-outer-side-color:#121210;--default-panel-divider-inner-side-color:transparent;--panel-divider-outer-side-color:#121210;--panel-border-bottom-color:#2b2923;--divider-dark-color:#121210;--items-cont-description-bg-color:#191815;--items-cont-description-border-top-color:#2b2923;
+/* ".d" makes it stronger than the blue colors Torn sets while you are abroad. */
+.wml-app body.d.dark-mode{background-color:#121210!important;--main-bg:#121210;--default-bg-panel-color:#1f1e1a;--default-bg-panel-active-color:#2b2923;--panel-bg-color:#1f1e1a;--bg-gray-e8-color:#2b2923;--default-panel-divider-outer-side-color:#121210;--default-panel-divider-inner-side-color:transparent;--panel-divider-outer-side-color:#121210;--panel-border-bottom-color:#2b2923;--divider-dark-color:#121210;--items-cont-description-bg-color:#191815;--items-cont-description-border-top-color:#2b2923;
 --title-black-gradient:#2b2923;--title-black-linear-gradient:#2b2923;--default-panel-gradient:#2b2923;--default-panel-active-gradient:#3a372e;--title-gray-gradient:#3a372e;--tutorial-title-gradient:#2b2923;--tabs-bg-gradient:#2b2923;--tabs-active-bg-gradient:#1f1e1a;--tabs-dark-active-bg-gradient:#1f1e1a;--tabs-black-bg-gradient:#2b2923;--tabs-black-active-bg-gradient:#1f1e1a;--tabs-border-top-color:transparent;--tabs-border-bottom-color:#121210;
 --default-divider-right-linear-gradient:none;--default-divider-left-linear-gradient:none;--title-text-shadow:none;--tabs-text-shadow:none;--input-background-color:#121210;--input-border-color:#3a372e;--sidebar-bars-divider-color:transparent;
 --default-tabs-bg-gradient:#2b2923;--default-tabs-active-bg-gradient:#121210;--default-tabs-divider-left-gradient:none;--default-tabs-divider-right-gradient:none;--faction-war-notification-background:#2b2923;--info-dialog-msg-bg-gradient:#1f1e1a;
@@ -101,6 +102,18 @@
 .wml-app #travel-root [class*="inventoryPanel___"]{border-radius:10px 10px 0 0!important}
 .wml-app #travel-root [class*="departPanel___"]{border-radius:0 0 10px 10px!important}
 .wml-app #travel-root h5[class*="heading___"]{background:#2b2923!important;font-size:14px!important;border-radius:10px 10px 0 0!important}
+/* In the air: the flight time and the speech bubble. */
+.wml-app #travel-root :is([class*="flightProgressSection___"],[class*="fact___"]){background:#1f1e1a!important;border-color:#1f1e1a!important}
+.wml-app #travel-root [class*="factWrapper___"] svg[class*="tail___"],.wml-app #travel-root [class*="factWrapper___"] svg[class*="tail___"] *{fill:#1f1e1a!important;stroke:none!important}
+/* A crime's own page (Forgery and the others). */
+.wml-app body.d.dark-mode .crimes-app{--crimes-crimeHeading-background:#2b2923;--crimes-crimeOption-bgColor:#1f1e1a;--crimes-crimeOption-hover-bgColor:#2b2923;--crimes-crimeOption-borderBottomColor:#121210;--crimes-crimeOption-image-bgGradient:none;--crimes-actionCallout-bgColor:#2b2923;--crimes-fullLock-panel-bgColor:#2b2923;--crimes-statsPanel-bgColor:#1f1e1a;--crimes-skeleton-element-color:#121210;--crimes-skeleton-group-dim-bg:rgba(31,30,26,.5)}
+/* Missions: the picture stays, the gray behind it and the text goes. */
+.wml-app #missionsMainContainer :is(.giver-wrap,.giver-tabs-wrap,.giver-tabs>li:not(.ui-state-active),.tab-cont>.info,.acc-header){background-color:#1f1e1a!important}
+/* Recruit Citizens: flat tabs, the open one marked. */
+.wml-app .main-promotion-cont .tabs>li{background:#2b2923!important;border-color:#121210!important}
+.wml-app .main-promotion-cont .tabs>li.ui-state-active{background:#121210!important;box-shadow:inset 0 -3px #ffb627}
+.wml-app .main-promotion-cont .tabs>li.ui-state-active .title{background:#2b2923!important;border-color:#121210!important}
+.wml-app .main-promotion-cont .t-delimiter{display:none!important}
 /* Items: flat category buttons, the open one marked, larger names. */
 .wml-app .items-wrap #categoriesList>li.ui-state-default{background:#2b2923!important;border-color:#121210!important}
 .wml-app .items-wrap #categoriesList>li.ui-state-active{background:#121210!important;box-shadow:inset 0 -3px #ffb627}
@@ -120,6 +133,8 @@
 .wml-app #mainContainer:has(>#sidebarroot){width:100%!important;max-width:none!important;box-sizing:border-box;margin:0!important;padding:0 2px!important;justify-content:space-between}
 .wml-app #mainContainer>#sidebarroot{zoom:1.2;flex:none;margin:10px 0 0!important}
 .wml-app #mainContainer>#sidebarroot~.content-wrapper{flex:none;width:784px!important;margin-left:0!important;margin-right:0!important;padding-bottom:80px!important}
+/* Attack page: no links beside it, so it gets that room too. */
+.wml-app #mainContainer .content-wrapper:has(.attack-root,#attack-root){zoom:1.15;float:none!important;margin-left:auto!important;margin-right:auto!important}
 /* Words with no room to grow. */
 .wml-app #sidebarroot :is([class*="bar-name___"],[class*="bar-value___"],[class*="bar-descr___"],[class*="point-block___"] *){font-size:10px!important;letter-spacing:0!important}
 .wml-app .header-menu .menu-item-link .link-text{font-size:10px!important;letter-spacing:0!important}

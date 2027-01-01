@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Targets
 // @namespace    ocrp.torn
-// @version      1.3.0
+// @version      1.3.1
 // @description  Torn PDA: fair fight numbers next to player names, a bounty finder with a watch list for people leaving hospital, and hospital countdowns, sorting and filters on the war page. Never attacks for you.
 // @match        https://www.torn.com/*
 // @grant        none
@@ -291,7 +291,8 @@
     const s = stats[id];
     const words = !cfg.ffKey ? 'Fair fight numbers are off.' : s && s.ff ? [levelOf(s.ff).text, s.at && ageText(now() - s.at)].filter(Boolean).join(' · ') : s ? 'FF Scouter has no numbers for this player.' : ffError || 'Loading fair fight…';
     const state = JSON.stringify([id, words, s, cfg.ffKey !== '']);
-    const after = title.parentNode.querySelector('.links-top-wrap') || title;
+    // The attack page's title bar has one fixed line: below it, not in it.
+    const after = title.closest('[class*="appHeaderWrapper___"]') || title.parentNode.querySelector('.links-top-wrap') || title;
     if (line.previousSibling !== after) after.after(line);
     if (state === lineDrawn) return;
     lineDrawn = state;
@@ -561,6 +562,9 @@
 .wmtg-chip{display:inline-block;padding:1px 6px;font-weight:bold;font-size:12px;color:#ede7d3;background:#2d2b22;border-radius:3px;white-space:nowrap}
 .wmtg-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;padding:6px 10px;border-left:4px solid #ffb627;border-radius:4px;clear:both}
 .wmtg-line button{margin-left:auto}
+/* Attack page: thin, so every weapon stays on the screen. */
+[class*="appHeaderWrapper___"]+.wmtg-line{margin:0 0 6px;padding:2px 10px}
+[class*="appHeaderWrapper___"]+.wmtg-line button{min-height:30px!important;padding-top:2px!important;padding-bottom:2px!important}
 .wmtg-board{margin:0 0 10px;padding:10px 12px;border-left:4px solid #ffb627;border-radius:4px}
 .wmtg-board header{display:flex;align-items:center;gap:8px}
 .wmtg-board header b{flex:1;font-size:16px;color:#ffb627}
