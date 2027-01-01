@@ -1,0 +1,69 @@
+package com.wingman.app
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+// A wrong line here sends a player flying when their OC is about to start, or keeps them abroad too long.
+class MovesTest {
+    private val now = 1_000_000L
+    private fun f(vararg p: Pair<String, Any>) = JSONObject(mapOf("target" to "Japan", "item" to "Manga", "flySecs" to 9450) + p)
+    private fun home(vararg p: Pair<String, Any>) = f("phase" to "home", *p)
+    private fun abroad(vararg p: Pair<String, Any>) = f("phase" to "abroad", "where" to "Japan", *p)
+
+    @Test fun flyCountsDownToTheLockAndThenTurnsIntoStay() {
+        val facts = home("next" to "fly", "flyOkUntil" to now + 100, "ocReadyAt" to now + 30_000)
+        assertEquals("Fly to Japan", Moves.now(facts, now).title); assertEquals(now + 100, Moves.now(facts, now).until)
+        val late = Moves.now(facts, now + 101)
+        assertEquals("Stay in Torn", late.title); assertEquals(now + 30_000, late.until)
+    }
+
+    @Test fun ocReadyBeatsEverythingAtHome() {
+        assertEquals("Your OC is ready", Moves.now(home("next" to "gym", "ocNow" to true), now).title)
+        assertEquals("Your OC is ready", Moves.now(home("next" to "fly", "ocReadyAt" to now - 1), now).title) // the server has not said so yet
+    }
+
+    @Test fun abroadBuysThenLeavesInTime() {
+        val stock = JSONObject().put("qty", 50).put("cost", 10)
+        val buy = Moves.now(abroad("leaveBy" to now + 2000, "buyMax" to 29, "stock" to stock), now)
+        assertEquals("Buy 29 Manga", buy.title); assertTrue(buy.askBought)
+        assertEquals("Fly home now", Moves.now(abroad("leaveBy" to now + 600, "buyMax" to 29, "stock" to stock), now).title)
+        val late = Moves.now(abroad("leaveBy" to now, "buyMax" to 29, "stock" to stock), now)
+        assertEquals("NOW", late.word); assertNull(late.until)
+        assertEquals("Fly home", Moves.now(abroad("leaveBy" to now + 2000, "bought" to true), now).title)
+    }
+
+    @Test fun abroadWithoutStock() {
+        assertEquals("Wait for Manga", Moves.now(abroad("stock" to JSONObject().put("qty", 0)), now).title)
+        assertEquals("Check the shelf for Manga", Moves.now(abroad(), now).title) // no report is not the same as sold out
+        assertEquals("Not enough cash for Manga", Moves.now(abroad("buyMax" to 0, "buyWhy" to "cash", "stock" to JSONObject().put("qty", 5)), now).title)
+    }
+
+    @Test fun stepsAtHomeWithAndWithoutAnOc() {
+        val a = Moves.now(home("next" to "xanax"), now)
+        assertEquals("Take a Xanax", a.title); assertNull(a.until); assertEquals(Moves.ITEMS, a.url)
+        assertEquals(now + 50, Moves.now(home("next" to "gym", "flyOkUntil" to now + 50, "ocReadyAt" to now + 9000), now).until)
+        assertEquals(now + 9000, Moves.now(home("next" to "gym", "flyOkUntil" to now - 50, "ocReadyAt" to now + 9000), now).until)
+    }
+
+    @Test fun laterIsSortedAndLeavesOutThePast() {
+        val l = Moves.later(home("ocReadyAt" to now + 500, "energy" to JSONObject().put("fullAt", now + 100), "nerve" to JSONObject().put("fullAt", now - 1), "cooldowns" to JSONObject().put("drug", now + 300).put("booster", JSONObject.NULL)), now)
+        assertEquals(listOf("Energy full", "Xanax ready", "OC starts"), l.map { it.title })
+        assertEquals("Energy full in", Moves.now(home("energy" to JSONObject().put("fullAt", now + 100)), now).label)
+    }
+
+    @Test fun aMoveNeverHasBothATimeAndAWordAndNeverNeither() {
+        for (p in listOf("home", "abroad", "traveling", "hospital", "jail", "")) for (oc in listOf(null, now + 9000)) for (next in listOf(null, "fly", "gym")) {
+            val m = Moves.now(f("phase" to p).apply { if (oc != null) { put("ocReadyAt", oc); put("leaveBy", oc) }; if (next != null) put("next", next) }, now)
+            if (p != "abroad" && p != "traveling") assertTrue("$p $oc $next", (m.until != null) != m.word.isNotEmpty())
+            assertFalse("$p $oc $next", m.until != null && m.word.isNotEmpty())
+        }
+    }
+
+    @Test fun countdownFormat() {
+        assertEquals("1:04:09", Moves.countdown(3849)); assertEquals("4:09", Moves.countdown(249)); assertEquals("0:00", Moves.countdown(-5))
+    }
+}

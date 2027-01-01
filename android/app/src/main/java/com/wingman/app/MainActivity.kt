@@ -136,6 +136,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        // The Wingman icon opens the Now screen once you are signed in. These settings open from its Menu. After a crash they still open, to show what happened.
+        if (b == null && intent.hasCategory(Intent.CATEGORY_LAUNCHER) && Prefs.get(this, "secret").isNotEmpty() && Prefs.get(this, "crash").isEmpty()) {
+            startActivity(Intent(this, TornActivity::class.java).putExtra("now", true)); finish(); return
+        }
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(24)) }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -277,7 +281,7 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onResume() { super.onResume(); if ((Prefs.get(this, "secret").isNotEmpty()) != wasSignedIn) recreate() }
+    override fun onResume() { super.onResume(); if (!isFinishing && (Prefs.get(this, "secret").isNotEmpty()) != wasSignedIn) recreate() }
 
     private fun bg(f: () -> Unit) = Thread { try { f() } catch (e: Throwable) { say(Ui.plainError(e)) } }.start()
     // The result shows where you are looking: a toast, and the status line at the top. Messages that are still in progress ("…") skip the toast.

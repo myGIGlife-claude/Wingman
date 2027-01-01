@@ -32,10 +32,10 @@ import java.util.concurrent.Executors
 class TornActivity : Activity() {
     private class Place(val name: String, val path: String, val icon: Int = 0)
     private val main = listOf(
-        Place("Home", "index.php", R.drawable.t_home), Place("Items", "item.php", R.drawable.i_box_ink), Place("Gym", "gym.php", R.drawable.t_gym),
+        Place("Now", NOW, R.drawable.t_now), Place("Items", "item.php", R.drawable.i_box_ink), Place("Gym", "gym.php", R.drawable.t_gym),
         Place("Crimes", "page.php?sid=crimes", R.drawable.t_crimes), Place("Travel", "page.php?sid=travel", R.drawable.i_fly_dim))
     private val more = listOf(
-        Place("City", "city.php"), Place("Faction", "factions.php?step=your"), Place("Messages", "messages.php"), Place("Events", "page.php?sid=events"),
+        Place("Torn home", "index.php"), Place("City", "city.php"), Place("Faction", "factions.php?step=your"), Place("Messages", "messages.php"), Place("Events", "page.php?sid=events"),
         Place("Targets", "page.php?sid=list&type=targets"), Place("Hospital", "hospitalview.php"), Place("Jail", "jailview.php"), Place("Bazaar", "bazaar.php"),
         Place("Item market", "page.php?sid=ItemMarket"), Place("Auctions", "amarket.php"), Place("Stocks", "page.php?sid=stocks"), Place("Education", "education.php"),
         Place("Missions", "page.php?sid=missions"), Place("Forums", "forums.php"))
@@ -47,6 +47,8 @@ class TornActivity : Activity() {
     private lateinit var bar: ProgressBar
     private lateinit var offline: LinearLayout
     private lateinit var shots: TextView
+    private lateinit var now: NowView
+    private lateinit var strip: Strip
     private var nav: View? = null
     private val buttons = mutableMapOf<Place, LinearLayout>()
     private val handlers = mutableListOf<ScriptHandler>()
@@ -71,10 +73,14 @@ class TornActivity : Activity() {
             addView(action("Try again") { web.reload() }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(16) })
         }
         page = FrameLayout(this).apply { addView(web, -1, -1); addView(offline, -1, -1); addView(bar, FrameLayout.LayoutParams(-1, dp(4))) }
+        now = NowView(this, moves).apply { visibility = View.GONE }
+        page.addView(now, -1, -1)
+        strip = Strip(this).apply { setOnClickListener { showNow(true) } }
         shots = text("Developer mode: sending screenshots", 12f, INK).apply { setBackgroundColor(AMBER); gravity = Gravity.CENTER; setPadding(0, dp(2), 0, dp(2)); setOnClickListener { menu() } }
-        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(shots, -1, -2); addView(page, LinearLayout.LayoutParams(-1, 0, 1f)) }
+        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(shots, -1, -2); addView(strip, -1, -2); addView(page, LinearLayout.LayoutParams(-1, 0, 1f)) }
         root = LinearLayout(this).apply { setBackgroundColor(INK) }
         setContentView(root)
+        onNow = b?.getBoolean("now") ?: (wanted(intent) == null && (signedIn() || intent.getBooleanExtra("now", false)))
         arrange(); markShots(); keepOn()
         scriptsSeen = Prefs.get(this, "scripts_changed")
         root.setOnApplyWindowInsetsListener { v, i ->
@@ -100,24 +106,68 @@ class TornActivity : Activity() {
         }
     }
 
+    // ---- The Now screen: lies over Torn's page, which stays loaded underneath ----
+    private var onNow = false
+    private var unreached = false
+    private var update: Update.Info? = null
+    private var updateAsked = 0L; private var asked = 0L
+    private val clock = android.os.Handler(android.os.Looper.getMainLooper())
+    private val beat = object : Runnable { override fun run() { drawNow(); clock.postDelayed(this, 1000 - System.currentTimeMillis() % 1000) } }
+    private fun signedIn() = Prefs.get(this, "secret").isNotEmpty()
+
+    private fun showNow(on: Boolean) {
+        onNow = on
+        if (on) { getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(web.windowToken, 0); now.scrollTo(0, 0); asked = 0 }
+        drawNow(); markPlace(web.url); shoot()
+    }
+
+    // Once a second. Asks the server every minute while the app is on screen; pushes arrive in between.
+    private fun drawNow() {
+        now.visibility = if (onNow) View.VISIBLE else View.GONE
+        web.visibility = if (onNow) View.INVISIBLE else View.VISIBLE // hidden from taps and screen readers, still loaded
+        now.show(Prefs.get(this, "model"), Prefs.get(this, "model_at").toLongOrNull() ?: 0, unreached, signedIn(), update, wide())
+        strip.show(now.move.takeIf { !onNow })
+        val t = android.os.SystemClock.elapsedRealtime()
+        if (signedIn() && (asked == 0L || t - asked > 60_000)) { asked = t; net.execute { val ok = Api.refresh(this); runOnUiThread { if (!isDestroyed) unreached = !ok } } }
+        if (signedIn() && (updateAsked == 0L || t - updateAsked > 3600_000)) { updateAsked = t; net.execute { val u = Update.check(this); runOnUiThread { if (!isDestroyed) update = u?.takeIf { Prefs.get(this, "update_later") != "${it.code}" } } } }
+    }
+
+    private val moves = object : NowView.Act {
+        override fun open(url: String) { showNow(false); web.loadUrl(url) }
+        override fun setUp() = startActivity(Intent(this@TornActivity, AccountActivity::class.java))
+        override fun retry() { asked = 0; say("Trying again…"); drawNow() }
+        override fun bought() { say("Marking bought…"); net.execute { val ok = Api.call(this@TornActivity, "POST", "/bought") != null && Api.refresh(this@TornActivity, true); runOnUiThread { if (!isDestroyed) say(if (ok) "Marked as bought" else "Could not save that. Check your connection and try again.") } } }
+        override fun later() { update?.let { Prefs.put(this@TornActivity, "update_later", "${it.code}") }; update = null; drawNow(); say("You can update later from Menu, Wingman settings") }
+        override fun update(b: TextView) {
+            val u = update ?: return
+            b.isEnabled = false; b.text = "Starting…"
+            net.execute {
+                val f = Update.download(this@TornActivity, u) { p -> runOnUiThread { b.text = "$p%" } }
+                runOnUiThread { if (!isDestroyed) { b.isEnabled = true; b.text = "Update"; if (f == null) say(Update.lastFailure.ifEmpty { "Download failed. Try again." }) else Update.install(this@TornActivity, f) } }
+            }
+        }
+    }
+    private fun say(t: String) = Toast.makeText(this, t, if (t.length > 30) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+
     // Back from the Scripts screen: run what was added, changed or switched there.
     private var scriptsSeen = ""
     override fun onResume() {
         super.onResume()
-        val now = Prefs.get(this, "scripts_changed")
-        if (now != scriptsSeen) { scriptsSeen = now; addScripts(); web.reload() }
+        asked = 0; clock.removeCallbacks(beat); beat.run()
+        val changed = Prefs.get(this, "scripts_changed")
+        if (changed != scriptsSeen) { scriptsSeen = changed; addScripts(); web.reload() }
     }
     private fun keepOn() = if (Prefs.get(this, "screen_on") == "1") window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
     // Only Torn's own pages open in here, whoever sent the address.
     private fun wanted(i: Intent?) = i?.dataString?.takeIf { isTorn(Uri.parse(it)) }
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); wanted(i)?.let { web.loadUrl(it) } }
-    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); web.saveState(o) }
-    override fun onPause() { super.onPause(); CookieManager.getInstance().flush() }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); val to = wanted(i); if (to != null) moves.open(to) else if (i.getBooleanExtra("now", false)) showNow(true) }
+    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); web.saveState(o); o.putBoolean("now", onNow) }
+    override fun onPause() { super.onPause(); clock.removeCallbacks(beat); CookieManager.getInstance().flush() }
     override fun onDestroy() { closePopup?.invoke(); net.shutdownNow(); page.removeView(web); web.destroy(); super.onDestroy() }
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); arrange() } // folding keeps the page as it is
 
-    private fun back() { if (web.canGoBack()) web.goBack() else moveTaskToBack(true) }
+    private fun back() { if (onNow) moveTaskToBack(true) else if (web.canGoBack()) web.goBack() else if (signedIn()) showNow(true) else moveTaskToBack(true) }
     @Deprecated("Android 12 and older") override fun onBackPressed() = back()
 
     // ---- Layout: bottom bar or side bar ----
@@ -130,7 +180,7 @@ class TornActivity : Activity() {
         val bar = LinearLayout(this).apply { orientation = if (side) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL; setBackgroundColor(CARD) }
         val size = if (side) LinearLayout.LayoutParams(-1, dp(68)) else LinearLayout.LayoutParams(0, dp(60), 1f)
         for (p in main) { val v = navButton(p.name, p.icon) { go(p) }; buttons[p] = v; bar.addView(v, size) }
-        if (side) bar.addView(navButton("Reload", R.drawable.i_refresh_dim) { web.reload() }, size)
+        if (side) bar.addView(navButton("Reload", R.drawable.i_refresh_dim) { showNow(false); web.reload() }, size)
         bar.addView(navButton("Menu", R.drawable.t_menu) { menu() }, size)
         if (side) {
             nav = ScrollView(this).apply { setBackgroundColor(CARD); isVerticalScrollBarEnabled = false; addView(bar) }
@@ -149,8 +199,8 @@ class TornActivity : Activity() {
         val c = if (on) AMBER else DIM
         (b.getChildAt(0) as ImageView).imageTintList = ColorStateList.valueOf(c); (b.getChildAt(1) as TextView).setTextColor(c); b.isSelected = on
     }
-    private fun markPlace(url: String?) = buttons.forEach { (p, b) -> paint(b, url?.substringAfter("torn.com/")?.startsWith(p.path) == true) }
-    private fun go(p: Place) = web.loadUrl(HOME + p.path)
+    private fun markPlace(url: String?) = buttons.forEach { (p, b) -> paint(b, if (onNow || p.path == NOW) onNow && p.path == NOW else url?.substringAfter("torn.com/")?.startsWith(p.path) == true) }
+    private fun go(p: Place) = if (p.path == NOW) showNow(true) else moves.open(HOME + p.path)
 
     private fun text(t: String, size: Float, color: Int) = TextView(this).apply { text = t; textSize = size; setTextColor(color) }
     private fun action(t: String, tap: () -> Unit) = Button(this).apply { text = t; isAllCaps = false; textSize = 15f; setTextColor(PAPER); setBackgroundResource(R.drawable.btn_ghost); setOnClickListener { tap() } }
@@ -168,7 +218,7 @@ class TornActivity : Activity() {
             addView(text(t, 15f, PAPER), LinearLayout.LayoutParams(0, -2, 1f)); addView(Ui.pill(context, on, set).apply { label = t })
         })
 
-        grid(listOf("Reload" to { web.reload() }, "Forward" to { web.goForward() }) + more.map { p -> p.name to { go(p) } })
+        grid(listOf("Reload" to { showNow(false); web.reload() }, "Forward" to { showNow(false); web.goForward() }) + more.map { p -> p.name to { go(p) } })
         title("Text size")
         col.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -194,6 +244,7 @@ class TornActivity : Activity() {
     private var finder: View? = null
     private fun find() {
         if (finder != null) return
+        showNow(false)
         val f = EditText(this).apply { hint = "Find on this page"; textSize = 16f; setTextColor(PAPER); setHintTextColor(DIM); isSingleLine = true; imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH }
         fun step(forward: Boolean) = web.findNext(forward)
         val strip = LinearLayout(this).apply {
@@ -303,12 +354,13 @@ class TornActivity : Activity() {
     private fun markShots() { shots.visibility = if (Prefs.get(this, "shots") == "1") View.VISIBLE else View.GONE; shoot() }
 
     private fun takeShot() {
+        if (onNow) return // the picture would show our own screen, not Torn's page
         val url = web.url ?: return
         val name = Shots.name(url) ?: return
         val now = System.currentTimeMillis(); val spot = "$url ${web.width}"
         if (!hasWindowFocus() || web.width == 0 || now - (lastShot[spot] ?: 0) < 10 * 60_000) return // the same page at the same size: once in 10 minutes
         web.evaluateJavascript("!!window._cf_chl_opt||!!document.querySelector('input[type=password],input[autocomplete=one-time-code]')||/two-factor authentication/i.test(document.body.innerText)") { skip -> // the "are you human" page, or a password or login code on screen
-            if (skip != "false" || web.url != url || isDestroyed) return@evaluateJavascript
+            if (skip != "false" || web.url != url || onNow || isDestroyed) return@evaluateJavascript
             val pic = Bitmap.createBitmap(web.width, web.height, Bitmap.Config.ARGB_8888)
             val at = IntArray(2).also { web.getLocationInWindow(it) }
             android.view.PixelCopy.request(window, android.graphics.Rect(at[0], at[1], at[0] + web.width, at[1] + web.height), pic, { ok ->
@@ -398,6 +450,7 @@ class TornActivity : Activity() {
 
     companion object {
         private const val PICK = 1
+        private const val NOW = "now"
         private const val HOME = "https://www.torn.com/"
         private val TORN = setOf("https://www.torn.com")
         fun isTorn(u: Uri) = u.scheme == "https" && (u.host == "torn.com" || u.host?.endsWith(".torn.com") == true)
