@@ -49,6 +49,12 @@ class MovesTest {
         assertEquals(now + 9000, Moves.now(home("next" to "gym", "flyOkUntil" to now - 50, "ocReadyAt" to now + 9000), now).until)
     }
 
+    @Test fun withoutAnItemNothingIsSaidAboutTrips() {
+        val m = Moves.now(home("item" to "", "next" to "gym", "flyOkUntil" to now + 50, "ocReadyAt" to now + 9000), now)
+        assertEquals("Your OC starts in", m.label); assertEquals(now + 9000, m.until); assertFalse(m.why.contains("Japan"))
+        assertEquals("All caught up", Moves.now(home("item" to "", "flyOkUntil" to now - 50, "ocReadyAt" to now + 9000), now).title)
+    }
+
     @Test fun laterIsSortedAndLeavesOutThePast() {
         val l = Moves.later(home("ocReadyAt" to now + 500, "energy" to JSONObject().put("fullAt", now + 100), "nerve" to JSONObject().put("fullAt", now - 1), "cooldowns" to JSONObject().put("drug", now + 300).put("booster", JSONObject.NULL)), now)
         assertEquals(listOf("Energy full", "Xanax ready", "OC starts"), l.map { it.title })

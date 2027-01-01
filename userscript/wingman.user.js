@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman
 // @namespace    ocrp.torn
-// @version      1.2.0
+// @version      1.2.1
 // @description  Torn PDA helper: OC countdown, "does a trip fit before my OC?" check, foreign stock watch with restock alarm, and a home checklist (Xanax, gym, crimes). Reads the API only. Every game action stays your tap.
 // @match        https://www.torn.com/*
 // @grant        GM_xmlhttpRequest
@@ -863,7 +863,7 @@ position:relative;clear:both;margin:8px 0;font:12.5px/1.4 ui-monospace,SFMono-Re
 #ocrp-root button{font:inherit;color:inherit;background:none;border:0;margin:0;cursor:pointer}
 #ocrp-root .ocrp-panel{display:none}
 #ocrp-root.is-open .ocrp-panel{display:block}
-#ocrp-root.is-open .ocrp-pill{display:none}
+#ocrp-root.is-open .ocrp-pill,#ocrp-root.in-app:not(.alarm) .ocrp-pill{display:none}
 #ocrp-root .ocrp-pill{display:flex;align-items:center;gap:7px;box-sizing:border-box;width:100%;min-height:40px;padding:9px 12px;background:var(--b);border:1px solid var(--l);border-left:3px solid var(--amber);border-radius:5px;font-size:12px;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;overflow:hidden;cursor:pointer}
 #ocrp-root .ocrp-pill b{color:var(--amber)}
 #ocrp-root .sep{color:var(--dim)}
@@ -948,6 +948,8 @@ position:relative;clear:both;margin:8px 0;font:12.5px/1.4 ui-monospace,SFMono-Re
 
     const root = document.createElement('div');
     root.id = 'ocrp-root';
+    // The Wingman app shows the same countdown above every page, so there the closed board is only on Torn's home page.
+    if (window.WingmanNative && !/^\/(index\.php)?$/.test(location.pathname)) root.className = 'in-app';
     root.innerHTML = '<div class="ocrp-pill" data-act="open" role="button" aria-label="Open OC Run Board"></div>'
       + '<div class="ocrp-panel"><div class="ocrp-main"></div><div class="ocrp-settings" hidden></div></div>';
     root.addEventListener('click', onClick);
