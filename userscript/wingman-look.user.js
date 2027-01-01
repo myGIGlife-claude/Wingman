@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Look
 // @namespace    wingman.torn
-// @version      1.7.0
+// @version      1.8.0
 // @description  Makes Torn's pages fit phones and open folding phones. Changes only how a page looks.
 // @match        https://www.torn.com/*
 // @run-at       document-end
@@ -57,12 +57,28 @@
 @media (max-width:600px){
 .wml-app body.dark-mode{background-color:#121210!important;--default-bg-panel-color:#1f1e1a;--default-bg-panel-active-color:#2b2923;--panel-bg-color:#1f1e1a;--bg-gray-e8-color:#2b2923;--default-panel-divider-outer-side-color:#121210;--default-panel-divider-inner-side-color:transparent;--panel-divider-outer-side-color:#121210;--panel-border-bottom-color:#2b2923;--divider-dark-color:#121210;--items-cont-description-bg-color:#191815;--items-cont-description-border-top-color:#2b2923;
 --title-black-gradient:#2b2923;--title-black-linear-gradient:#2b2923;--default-panel-gradient:#2b2923;--default-panel-active-gradient:#3a372e;--title-gray-gradient:#3a372e;--tutorial-title-gradient:#2b2923;--tabs-bg-gradient:#2b2923;--tabs-active-bg-gradient:#1f1e1a;--tabs-dark-active-bg-gradient:#1f1e1a;--tabs-black-bg-gradient:#2b2923;--tabs-black-active-bg-gradient:#1f1e1a;--tabs-border-top-color:transparent;--tabs-border-bottom-color:#121210;
---default-divider-right-linear-gradient:none;--default-divider-left-linear-gradient:none;--title-text-shadow:none;--tabs-text-shadow:none;--input-background-color:#121210;--input-border-color:#3a372e;--sidebar-bars-divider-color:transparent}
+--default-divider-right-linear-gradient:none;--default-divider-left-linear-gradient:none;--title-text-shadow:none;--tabs-text-shadow:none;--input-background-color:#121210;--input-border-color:#3a372e;--sidebar-bars-divider-color:transparent;
+--default-tabs-bg-gradient:#2b2923;--default-tabs-active-bg-gradient:#121210;--default-tabs-divider-left-gradient:none;--default-tabs-divider-right-gradient:none;--faction-war-notification-background:#2b2923;--info-dialog-msg-bg-gradient:#1f1e1a;
+--btn-background:#3a372e;--btn-hover-background:#4a463a;--btn-active-background:#2b2923;--btn-disable-background:#1f1e1a;--btn-disable-color:#8a8578;--btn-border:1px solid #4a463a;--btn-text-shadow:none}
 /* Header: no news line, flat bars. */
 .wml-app .header-wrapper-bottom{display:none!important}
 .wml-app .header-wrapper-top{background:#121210!important}
 .wml-app #sidebarroot [class*="areas-mobile___"]{background:#121210!important;border:0!important;box-shadow:none!important}
-.wml-app [class*="area-mobile___"] [class*="mobileLink___"]>span:last-child{text-transform:capitalize!important}
+/* Torn's links: all of them at once in two rows of icons, like the Items categories, instead of one row to swipe. Names stay for screen readers. */
+.wml-app [class*="areas-mobile___"],.wml-app [class*="areas-mobile___"]>div,.wml-app [class*="areas-mobile___"] .swiper-container{height:auto!important;overflow:visible!important}
+.wml-app [class*="areas-mobile___"] [class*="swiper-button___"]{display:none!important}
+.wml-app [class*="areas-mobile___"] .swiper-wrapper{display:grid!important;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px 0;width:auto!important;height:auto!important;padding:0 4px;box-sizing:border-box;transform:none!important}
+.wml-app [class*="areas-mobile___"] .swiper-slide{width:auto!important;height:38px!important;margin:0!important;background:#2b2923}
+.wml-app [class*="areas-mobile___"] [class*="area-mobile___"]{display:block!important;width:100%!important;height:38px!important;margin:0!important;padding:0!important}
+.wml-app [class*="areas-mobile___"] [class*="area-mobile___"][class*="active___"]{background:#121210!important;box-shadow:inset 0 -3px #ffb627}
+.wml-app [class*="areas-mobile___"] [class*="area-row___"]{width:100%!important;height:38px!important;margin:0!important;padding:0!important;top:0!important}
+.wml-app [class*="areas-mobile___"] [class*="mobileLink___"]{display:flex!important;align-items:center;justify-content:center;width:100%!important;height:38px!important;margin:0!important;padding:0!important}
+.wml-app [class*="areas-mobile___"] [class*="svgIconWrap___"]{display:flex!important;align-items:center;justify-content:center;width:auto!important;height:auto!important;margin:0!important;transform:scale(1.3)}
+.wml-app [class*="areas-mobile___"] [class*="svgIconWrap___"]>*{margin:0!important}
+.wml-app [class*="areas-mobile___"] [class*="mobileLink___"]>span:last-child:not([class*="svgIconWrap___"]){position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)}
+.wml-app [class*="areas-mobile___"] [class*="mobileAmount___"]{top:2px!important;right:2px!important;left:auto!important}
+/* Stocks: the same flat panels. */
+.wml-app [class*="stockMarket___"] :is([class*="stockName___"],[class*="stockOwned___"],[class*="stockDividend___"]):not([class*="active___"]){background:#1f1e1a!important}
 .wml-app #sidebarroot [class*="user-information-mobile___"]:not(.in-hospital,.in-jail){background:#121210!important}
 .wml-app [class*="bars-mobile___"]{display:flex!important;gap:6px;height:34px!important;padding:0 12px!important}
 .wml-app [class*="bars-mobile___"]>*{display:block!important;flex:1 1 auto;min-width:0!important;padding:0!important}
