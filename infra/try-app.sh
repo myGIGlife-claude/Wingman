@@ -29,7 +29,8 @@ tap "Torn Addiction Watch + Rehab Advisor"; see "Torn key for this script"; shot
 tap Close; adb shell input keyevent BACK; sleep 6; shot 7-torn
 adb forward tcp:9333 "localabstract:webview_devtools_remote_$(adb shell pidof com.wingman.app | tr -d '\r')" >/dev/null
 node infra/try-page.mjs $(adb shell wm size | grep -q 1812 && echo fold || echo phone) || fail "page bridge"
-# Fold and unfold while the app runs.
+# Fold and unfold while the app runs, with the Torn screen in front.
+adb shell am start -W -n com.wingman.app/.TornActivity --activity-clear-top >/dev/null; sleep 3
 was=$(adb shell wm size | sed -n 's/Override size: //p' | tr -d '\r'); den=$(adb shell wm density | sed -n 's/Override density: //p' | tr -d '\r')
 adb shell "wm size 1812x2176; wm density 378"; sleep 6; node infra/try-page.mjs width fold || fail "unfolded while running"; shot live-open
 adb shell "wm size 1080x2400; wm density 420"; sleep 6; node infra/try-page.mjs width phone || fail "folded while running"; shot live-closed
