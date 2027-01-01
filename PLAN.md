@@ -1,10 +1,12 @@
-Last updated: 2027-01-01 03:55
+Last updated: 2027-01-01 04:20
 
 ## Goal
 Wingman (Torn OC run helper): GCP backend (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
 
 ## Current task
-v1.26 (code 55), branch `after-1.25`: Now screen (`NowView.kt`, decisions in `Move.kt`) replaces Home in the bottom bar, countdown strip above Torn's pages, Wingman icon opens Now once signed in. Jonathan approved the look and publishing (2027-01-01). Next: green build, look at `now-*` pictures, PR, merge, `infra/ship.sh`.
+v1.26 (code 55) merged: Now screen, countdown strip, OC board only on Torn's home page inside the app. Publish with `infra/ship.sh` once main's build is green.
+v1.27 (code 56), branch `fold-width`: Look 1.2.0 stretches Torn's fixed 386px pages to the open Fold's width (home, faction, missions, awards, education, casino, forums; crimes left out on purpose). Tested only on rebuilt layouts, not the real pages: after the update, look at his new fold screenshots (R2 `shots/`) and fix page by page. Still missing: screenshots of items, gym and city on the open Fold.
+Jonathan plays mostly with the Fold open, closed only for quick things (2027-01-01): design and check the open Fold first.
 
 v1.25 (code 54): add scripts from a link (Greasy Fork, GitHub), update check, per-script key, ask before a new site; menu: find on page, hide chat, keep screen on, clear saved pages. Look 1.1.0: less crowded (slim health line, no repeated flight timer, plain names, one-line people list on the open Fold), from Jonathan's Japan screenshots. Health 1.2.0: Insure button on the Xanax and Ecstasy rows (FF Scouter's paid overdose insurance, public plan list, copy buttons; filling Torn's send form waits for a real Items screenshot). Merged and published 2027-01-01 (build 53074459755; adding a script, update check, details and page bridge checked on GitHub's emulators at phone and Fold size; signing key same as 1.24). NOT checked: the new page look and Insure on real Torn pages, hide chat. Next (branch `after-1.25`): real screenshots of Home, Items, Gym, Crimes after he lands in Torn (about 03:30 UTC).
 
