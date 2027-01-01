@@ -49,7 +49,7 @@ class ScriptsActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(60); setBackgroundResource(R.drawable.row_line)
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), dp(12), dp(6))
-                addView(text(s.name, 16f, PAPER, true)); addView(text(under, 15f, if (under.startsWith("Update")) AMBER else DIM))
+                addView(text(s.name, 16f, PAPER, true)); addView(text(under, 15f, if (under.startsWith("Update to")) AMBER else DIM))
                 if (more != null) { isFocusable = true; setOnClickListener { more() } }
             }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(Ui.pill(context, Script.isOn(context, s)) { Script.setOn(context, s, it); AddedScripts.changed(context) }.apply { label = s.name })

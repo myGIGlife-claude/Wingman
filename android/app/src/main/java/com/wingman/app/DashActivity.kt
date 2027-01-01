@@ -32,7 +32,7 @@ open class DashActivity : Activity() {
         catalog.filter { d -> on.none { it == d.id } }.forEach { state.add(it to false) }
         try { JSONArray(Prefs.get(this, "custom")).let { a -> for (i in 0 until minOf(4, a.length())) { names[i] = a.getJSONObject(i).optString("name"); paths[i] = a.getJSONObject(i).optString("path") } } } catch (e: Exception) { /* none yet */ }
         col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(16)) }
-        tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(12), dp(4), dp(12), dp(8)) }
+        tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(20), dp(4), dp(20), dp(8)) }
         val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(16), dp(20), 0) }
         head.addView(Ui.title(this, if (actions) "Action buttons" else "Dashboard widget"))
         head.addView(txt(if (actions) "Pick the buttons for this widget and their order. Make the widget one column wide to stack them vertically." else "Pick a section, switch things on, then order them in Layout.", DIM, 15f).apply { setPadding(0, dp(6), 0, dp(6)) })
@@ -42,7 +42,7 @@ open class DashActivity : Activity() {
             orientation = LinearLayout.VERTICAL; setBackgroundColor(Ui.BG)
             addView(head); addView(HorizontalScrollView(this@DashActivity).apply { isHorizontalScrollBarEnabled = false; addView(tabs) })
             addView(ScrollView(this@DashActivity).apply { addView(col) }, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(save, LinearLayout.LayoutParams(-1, dp(54)).apply { setMargins(dp(16), dp(8), dp(16), dp(12)) })
+            addView(save, LinearLayout.LayoutParams(-1, dp(54)).apply { setMargins(dp(20), dp(8), dp(20), dp(12)) })
         }
         setContentView(root); Ui.fitSystemBars(root)
         draw()

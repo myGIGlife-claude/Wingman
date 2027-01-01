@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -55,7 +56,10 @@ object Ui {
         background = RippleDrawable(ColorStateList.valueOf(if (main) 0x33000000 else 0x33FFFFFF), shape(c, if (main) AMBER else TONAL), null); setOnClickListener { tap(this) }
     }
     // The box of a text field or a choice.
-    fun <T : TextView> box(t: T) = style(t, 17f, PAPER).apply { background = shape(context, SURFACE, EDGE); minHeight = dp(context, 52); setPadding(dp(context, 14), dp(context, 8), dp(context, 14), dp(context, 8)); setHintTextColor(DIM) }
+    fun <T : TextView> box(t: T) = style(t, 17f, PAPER).apply { background = shape(context, SURFACE, EDGE); minimumHeight = dp(context, 52); setPadding(dp(context, 14), dp(context, 8), dp(context, 14), dp(context, 8)); setHintTextColor(DIM) }
+
+    // Hides what is typed, in the same letters (Android switches to typewriter letters by itself).
+    fun secret(t: EditText) { t.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; t.typeface = t.resources.getFont(R.font.barlow) }
 
     // A scrolling screen. On the open Fold and tablets the lines stay short enough to read.
     fun page(a: Activity, col: LinearLayout): ScrollView {

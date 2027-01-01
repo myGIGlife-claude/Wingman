@@ -3,7 +3,6 @@ package com.wingman.app
 import android.app.Activity
 import android.app.AlertDialog
 import android.os.Bundle
-import android.text.InputType
 import android.widget.*
 import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONObject
@@ -25,7 +24,7 @@ class AccountActivity : Activity() {
     private fun txt(t: String, c: Int, size: Float, bold: Boolean = false) = Ui.text(this, t, size, c, bold)
     private fun field(hint: String, secret: Boolean = false) = Ui.box(EditText(this)).apply {
         setHint(hint); setSingleLine()
-        if (secret) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        if (secret) Ui.secret(this)
     }
     private fun button(t: String, primary: Boolean, click: () -> Unit) = Ui.button(this, t, primary) { click() }.also { col.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }) }
     private fun label(t: String) = col.addView(txt(t, PAPER, 16f, true).apply { tag = "label"; setPadding(0, dp(16), 0, dp(6)) })

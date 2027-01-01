@@ -88,6 +88,7 @@ class MainActivity : Activity() {
     private fun button(t: String, primary: Boolean, click: () -> Unit) = Ui.button(this, t, primary) { click() }.also {
         it.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
     }
+    private fun shown(f: EditText) = f.text.ifEmpty { f.hint }
     private fun switchRow(t: String, sw: Ui.Pill) = LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(14), 0, 0); sw.label = t
         addView(Ui.text(context, t, 16f, paper, true), LinearLayout.LayoutParams(0, -2, 1f)); addView(sw)
@@ -119,11 +120,11 @@ class MainActivity : Activity() {
         val sum = Ui.text(this, summary(), 15f, dim)
         names.addView(sum); summaries.add(sum to summary)
         head.addView(names, LinearLayout.LayoutParams(0, -2, 1f))
-        val chev = Ui.text(this, if (open) "▴" else "▾", 18f, dim)
-        head.addView(chev)
+        val chev = ImageView(this).apply { setImageResource(if (open) R.drawable.ic_arrow_up else R.drawable.ic_arrow_down); setColorFilter(dim) }
+        head.addView(chev, LinearLayout.LayoutParams(dp(24), dp(24)))
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = if (open) View.VISIBLE else View.GONE; setPadding(0, 0, 0, dp(20)) }
         body.build()
-        head.setOnClickListener { val o = body.visibility != View.VISIBLE; body.visibility = if (o) View.VISIBLE else View.GONE; chev.text = if (o) "▴" else "▾" }
+        head.setOnClickListener { val o = body.visibility != View.VISIBLE; body.visibility = if (o) View.VISIBLE else View.GONE; chev.setImageResource(if (o) R.drawable.ic_arrow_up else R.drawable.ic_arrow_down) }
         card.addView(head); card.addView(body); parent.addView(card)
     }
 
@@ -147,9 +148,9 @@ class MainActivity : Activity() {
         updateBar = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setBackgroundResource(R.drawable.row_line); setPadding(0, dp(12), 0, dp(20)) }
         col.addView(updateBar)
 
-        col.addView(button("Open Torn", true) { startActivity(Intent(this, TornActivity::class.java)) })
+        col.addView(button("Open Torn", true) { startActivity(Intent(this, TornActivity::class.java)) }); col.addView(Space(this), 1, dp(12))
 
-        url = field("https://wingman.mygiglife.workers.dev"); secret = field("app secret"); secret.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        url = field("https://wingman.mygiglife.workers.dev"); secret = field("app secret"); Ui.secret(secret)
         url.setText(Prefs.url(this)); secret.setText(Prefs.get(this, "secret"))
         dest = Picker(dests); method = Picker(methods); item = Picker(emptyList())
         dest.onPick = { bg { loadItems(dests[dest.index].first, ""); save() } }; item.onPick = { save() }
@@ -171,7 +172,7 @@ class MainActivity : Activity() {
         section(col, "Trip", { "${dest.shown.ifEmpty { "—" }} · ${if (item.key.isEmpty()) "no item" else item.key} · ${method.shown.substringBefore(" (")}" }, false) {
             addView(label("Destination")); addView(dest); addView(label("Item to buy")); addView(item); addView(label("Flight type")); addView(method)
         }
-        section(col, "Timing", { "${stay.shown} abroad · shop ${shop.text}m · safety ${safety.text}m · carry ${cap.text}" }, false) {
+        section(col, "Timing", { "${stay.shown} abroad · shop ${shown(shop)}m · safety ${shown(safety)}m · carry ${shown(cap)}" }, false) {
             addView(label("How long you want to stay abroad")); addView(stay)
             addView(para("After you land, the yellow bar counts this time down. If your OC needs you home sooner, it counts down to that instead. Travel locks when the flights plus this stay leave less than 30 minutes before your OC.", 6))
             addView(label("Shopping minutes")); addView(shop); addView(label("Safety minutes")); addView(safety)
@@ -180,13 +181,13 @@ class MainActivity : Activity() {
             addView(saveButton())
         }
         section(col, "Alerts", { "${alertDefs.count { alertState[it.key] ?: it.on }} of ${alertDefs.size} on" }, false) { alertsBody = this; buildAlerts(this) }
-        ffKey = field("FF Scouter key").apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
+        ffKey = field("FF Scouter key").apply { Ui.secret(this) }
         ffMsg = para("", 8)
         ffLink = Ui.text(this, "Register your key at ffscouter.com  ›", 16f, amber, true).apply { minHeight = dp(48); gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE
             setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://ffscouter.com"))) } }
-        section(col, "Targets", { if (ffOn.on) "FF Scouter · FF ≤ ${tgFF.text} · offline ≥ ${tgOff.text}m" else "level ≤ mine ${tgAbove.text.toString().toIntOrNull()?.let { if (it >= 0) "+$it" else "$it" } ?: "+0"} · offline ≥ ${tgOff.text}m" }, false) {
+        section(col, "Targets", { if (ffOn.on) "FF Scouter · FF ≤ ${shown(tgFF)} · offline ≥ ${shown(tgOff)}m" else "level ≤ mine ${tgAbove.text.toString().toIntOrNull()?.let { if (it >= 0) "+$it" else "$it" } ?: "+0"} · offline ≥ ${shown(tgOff)}m" }, false) {
             addView(label("FF Scouter key"))
-            addView(para("Add your FF Scouter key to see many more targets, each with a difficulty rating. Register at ffscouter.com first, then paste your key here."))
+            addView(para("Add your FF Scouter key to see many more targets, each with a difficulty rating. Register at ffscouter.com first, then paste your key here.").apply { setPadding(0, 0, 0, dp(10)) })
             addView(ffKey)
             addView(button("Check and save key", true) { checkFF() })
             addView(ffMsg); addView(ffLink)
@@ -272,10 +273,12 @@ class MainActivity : Activity() {
     private fun bg(f: () -> Unit) = Thread { try { f() } catch (e: Throwable) { say(Ui.plainError(e)) } }.start()
     // The result shows where you are looking: a toast, and the status line at the top. Messages that are still in progress ("…") skip the toast.
     private fun say(t: String) = runOnUiThread {
-        status.text = t
-        if (t.isNotBlank() && !t.endsWith("…")) Toast.makeText(this, t, if (t.contains("fail", true) || t.startsWith("Could not") || t.startsWith("Something")) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+        status.text = t; status.setTextColor(if (bad(t)) STOP else go)
+        if (t.isNotBlank() && !t.endsWith("…")) Toast.makeText(this, t, if (bad(t)) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
         status.announceForAccessibility(t)
     }
+
+    private fun bad(t: String) = t.contains("fail", true) || t.startsWith("Could not") || t.startsWith("Something") || t.startsWith("Notif")
 
     private fun connect() {
         val u = url.text.toString().trim(); Prefs.put(this, "url", if (u == BuildConfig.DEFAULT_BACKEND) "" else u); Prefs.put(this, "secret", secret.text.toString().trim())
@@ -285,7 +288,7 @@ class MainActivity : Activity() {
     }
 
     private fun load() = bg {
-        val s = Api.call(this, "GET", "/settings") ?: return@bg say("Could not reach backend. Check URL and secret.")
+        val s = Api.call(this, "GET", "/settings") ?: return@bg say("Could not reach Wingman. Check your connection.")
         val j = JSONObject(s)
         val al = j.optJSONObject("alerts")
         runOnUiThread {
