@@ -2,6 +2,13 @@
 const pages = await (await fetch('http://127.0.0.1:9333/json')).json();
 const w = new WebSocket(pages.find(p => p.type === 'page').webSocketDebuggerUrl);
 await new Promise(r => { w.onopen = r; });
+// "width fold|phone": only the page's width, for folding while the app runs.
+if (process.argv[2] === 'width') {
+  w.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: 'innerWidth', returnByValue: true } }));
+  const n = await new Promise(ok => { w.onmessage = e => { const m = JSON.parse(e.data); if (m.id === 1) ok(m.result.result.value); }; });
+  console.log(`page width ${n}, wanted: ${process.argv[3]}`);
+  process.exit((process.argv[3] === 'fold' ? n > 1000 : n < 600) ? 0 : 1);
+}
 const js = `(async () => {
   const gm = WingmanGM('try', { name: 'Try', version: '1' }), out = { at: location.href, width: innerWidth };
   gm.setValue('a', { b: 1 }); out.saved = gm.getValue('a').b === 1; gm.deleteValue('a');

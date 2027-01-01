@@ -18,6 +18,7 @@ see() { for _ in $(seq 20); do dump | grep -qF "$1" && { echo "ok: saw $1"; retu
 adb install -r "$apk" >/dev/null || { echo "install failed"; exit 1; }
 adb shell am start -W -n com.wingman.app/.TornActivity >/dev/null
 see "Help shape the new look?"; tap No
+tap "Add a button"; see "The page I'm on now"; tap City; see City; shot 0-bar
 tap Menu; see "Text size"; shot 1-menu
 tap Scripts; see "Scripts you added"; shot 2-scripts
 tap "Add a script from a link"; see "Open Greasy Fork"
@@ -29,6 +30,12 @@ tap "Torn Addiction Watch + Rehab Advisor"; see "Torn key for this script"; shot
 tap Close; adb shell input keyevent BACK; sleep 6; shot 7-torn
 adb forward tcp:9333 "localabstract:webview_devtools_remote_$(adb shell pidof com.wingman.app | tr -d '\r')" >/dev/null
 node infra/try-page.mjs $(adb shell wm size | grep -q 1812 && echo fold || echo phone) || fail "page bridge"
+# Fold and unfold while the app runs, with the Torn screen in front.
+adb shell am start -W -n com.wingman.app/.TornActivity --activity-clear-top >/dev/null; sleep 3
+was=$(adb shell wm size | sed -n 's/Override size: //p' | tr -d '\r'); den=$(adb shell wm density | sed -n 's/Override density: //p' | tr -d '\r')
+adb shell "wm size 1812x2176; wm density 378"; sleep 6; node infra/try-page.mjs width fold || fail "unfolded while running"; shot live-open
+adb shell "wm size 1080x2400; wm density 420"; sleep 6; node infra/try-page.mjs width phone || fail "folded while running"; shot live-closed
+adb shell "wm size $was; wm density $den"; sleep 4
 adb shell am start -W -n com.wingman.app/.MainActivity >/dev/null; sleep 3; shot 8-main
 
 adb shell pm grant com.wingman.app android.permission.POST_NOTIFICATIONS

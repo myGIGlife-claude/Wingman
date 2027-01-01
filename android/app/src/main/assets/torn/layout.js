@@ -34,13 +34,13 @@
   // Torn's style rules as the page already loaded them, so a saved layout can be drawn again as it really looks.
   function styles() {
     let css = '';
-    for (const sheet of document.styleSheets) { try { if (sheet.ownerNode?.textContent?.includes('wml-')) continue; for (const rule of sheet.cssRules) css += rule.cssText + '\n'; } catch { /* a style sheet from another site can't be read */ } }
+    for (const sheet of document.styleSheets) { try { if (sheet.ownerNode?.textContent?.includes('wml-')) continue; for (const rule of sheet.cssRules) css += rule.cssText.replace(/url\("data:(?:\\.|[^"\\])*"\)/g, 'none') + '\n'; } catch { /* a style sheet from another site can't be read */ } }
     return css.slice(0, 1_500_000);
   }
 
   async function save() {
     if (window._cf_chl_opt || location.pathname.includes('login') || document.querySelector('input[type=password]')) return;
-    const page = pageName(), width = innerWidth < 600 ? 'phone' : innerWidth < 1000 ? 'fold' : 'wide', key = `wmapp:layout2:${page}:${width}`;
+    const page = pageName(), width = innerWidth < 600 ? 'phone' : innerWidth < 1000 ? 'fold' : 'wide', key = `wmapp:layout3:${page}:${width}`;
     if (Date.now() - Number(localStorage.getItem(key)) < AGAIN) return;
     const m = await window.WingmanSaveLayout({ page, width, size: [innerWidth, innerHeight], body: document.body.className, css: styles(), tree: read(document.body) });
     if (m.ok) localStorage.setItem(key, Date.now());
