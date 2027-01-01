@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Look
 // @namespace    wingman.torn
-// @version      1.6.0
+// @version      1.7.0
 // @description  Makes Torn's pages fit phones and open folding phones. Changes only how a page looks.
 // @match        https://www.torn.com/*
 // @run-at       document-end
@@ -74,6 +74,20 @@
 .wml-app :is(.content-title>h4,[class*="titleContainer___"] h4,.crimes-app-header h4){font-size:19px!important;color:#ede7d3!important}
 .wml-app :is(hr.page-head-delimiter,[class*="appHeaderWrapper___"] hr){visibility:hidden}
 .wml-app .crimes-hub-crime [class*="crimeDetails___"]{background:#1f1e1a!important}
+/* Travel: the same flat panels. */
+.wml-app #travel-root :is([class*="inventoryPanel___"],[class*="itemControls___"],[class*="flightSelector___"],[class*="departPanel___"]){background:#1f1e1a!important}
+.wml-app #travel-root [class*="inventoryPanel___"]{border-radius:10px 10px 0 0!important}
+.wml-app #travel-root [class*="departPanel___"]{border-radius:0 0 10px 10px!important}
+.wml-app #travel-root h5[class*="heading___"]{background:#2b2923!important;font-size:14px!important;border-radius:10px 10px 0 0!important}
+/* Items: flat category buttons, the open one marked, larger names. */
+.wml-app .items-wrap #categoriesList>li.ui-state-default{background:#2b2923!important;border-color:#121210!important}
+.wml-app .items-wrap #categoriesList>li.ui-state-active{background:#121210!important;box-shadow:inset 0 -3px #ffb627}
+.wml-app .items-wrap #categoriesList>li::before,.wml-app .items-wrap #categoriesList>li::after{display:none!important}
+.wml-app .itemsList>li .name-wrap{font-size:14px!important}
+/* Lists of players: room for "Traveling", and the fair fight number below the name instead of on it. */
+.wml-app [class*="tableWrapper___"] [class*="status___wSCfg"]{padding:0 3px!important}
+.wml-app .honor-text-wrap[data-wmtg-ff]{overflow:visible!important}
+.wml-app .honor-text-wrap[data-wmtg-ff]::after{bottom:-7px;font-size:9px;line-height:11px}
 /* Softer corners on every panel. */
 .wml-app :is(.top-round,.title-black.top-round,[class*="eventsListWrapper___"]>header){border-radius:10px 10px 0 0!important}
 .wml-app .bottom-round{border-radius:0 0 10px 10px!important}
