@@ -1,7 +1,7 @@
 name: Android
 on:
   push:
-    paths: ['android/**', 'backend/**', 'userscript/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'backend/**', 'userscript/**', 'infra/try-*', '.github/workflows/android.yml']
   workflow_dispatch:
 jobs:
   backend:
@@ -37,3 +37,34 @@ jobs:
         with:
           name: wingman-release-unsigned
           path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+  # The app on an emulator, as a phone and as an open foldable. Look at the pictures before a release.
+  phone:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { shape: phone, size: 1080x2400, density: 420 }
+          - { shape: fold, size: 1812x2176, density: 378 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: wingman-debug-apk, path: apk }
+      - name: Start the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          T=$ANDROID_HOME/cmdline-tools/latest/bin; I="system-images;android-35;google_apis;x86_64"
+          yes | $T/sdkmanager "$I" emulator platform-tools > /dev/null || true
+          echo no | $T/avdmanager create avd -n try -k "$I" -d pixel_7
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd try -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -30 emulator.log; exit 1; }
+          for s in window_animation_scale transition_animation_scale animator_duration_scale; do "$ANDROID_HOME/platform-tools/adb" shell settings put global $s 0; done
+          "$ANDROID_HOME/platform-tools/adb" shell "wm size ${{ matrix.size }}; wm density ${{ matrix.density }}"; sleep 10
+      - run: infra/try-app.sh apk/app-debug.apk shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'screens-${{ matrix.shape }}', path: shots }
