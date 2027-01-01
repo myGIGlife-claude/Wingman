@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Health & Gym
 // @namespace    ocrp.torn
-// @version      1.1.0
+// @version      1.2.0
 // @description  Torn PDA: addiction, rehab cost, cooldowns and a hospital med plan on your items page, an education warning, and how much you can train each stat before you lose a specialist gym. Never uses items or trains for you.
 // @match        https://www.torn.com/item.php*
 // @match        https://www.torn.com/gym.php*
@@ -15,7 +15,8 @@
 // ==/UserScript==
 
 /*
- * Reads api.torn.com (your status, cooldowns, drug counts, perks, stats) with your Torn PDA key. Nothing is sent anywhere else.
+ * Reads api.torn.com (your status, cooldowns, drug counts, perks, stats) with your Torn PDA key. Your key goes nowhere else.
+ * The overdose insurance plans come from ffscouter.com's public list; nothing about you is sent there.
  * It only reads the page you are viewing. It never clicks, trains or uses an item.
  * Addiction points are hidden in Torn. The point figures here are players' estimates, and the panel says so.
  */
@@ -142,8 +143,15 @@
     return d ? `${d}d ${h}h` : h ? `${h}h ${m % 60}m` : `${m}m`;
   }
 
+  // FF Scouter's overdose insurance: the plans it sells for one item. Anything incomplete is left out, so a wrong name or code is never shown.
+  const whole = n => Number.isInteger(n) && n > 0;
+  const odPlans = (reply, item) => (Array.isArray(reply && reply.plans) ? reply.plans : []).filter(p => p && p.covered_item && p.covered_item.item_id === item && p.payment
+    && [p.payment.recipient_player_id, p.payment.xanax_quantity, p.max_multiplier, p.standard_payout_xanax, p.overdose_payout_xanax].every(whole)
+    && [p.name, p.duration_label, p.payment.recipient_name].every(t => typeof t === 'string' && t) && /^[\w:-]{3,60}$/.test(p.payment.message))
+    .map(p => ({ name: p.name, lasts: p.duration_label, most: p.max_multiplier, pays: p.standard_payout_xanax, paysMore: p.overdose_payout_xanax, cost: p.payment.xanax_quantity, to: p.payment.recipient_name, toId: p.payment.recipient_player_id, message: p.payment.message }));
+
   if (typeof document === 'undefined') {
-    module.exports = { short, gymPlan, gymWords, pointsAt, lossAt, rehabPlan, nextDecay, waitUntil, xanaxLeft, lossFrom, perksFrom, medPlan, medWords, span };
+    module.exports = { short, gymPlan, gymWords, pointsAt, lossAt, rehabPlan, nextDecay, waitUntil, xanaxLeft, lossFrom, perksFrom, medPlan, medWords, span, odPlans };
     return;
   }
   if (window.wingmanHealth) return;
@@ -348,8 +356,9 @@
         if (ok) { set({ [name]: n }); drawHealth(); }
       } }));
       const blood = el('input', { type: 'checkbox', checked: cfg.blood, onchange: () => { set({ blood: blood.checked }); drawHealth(); } });
-      const fold = button('Wingman health', () => { set({ closed: !cfg.closed }); showFold(); }, { className: 'wmhg-fold' });
-      const showFold = () => { fold.setAttribute('aria-expanded', String(!cfg.closed)); box.classList.toggle('wmhg-closed', !!cfg.closed); };
+      const fold = button('Wingman health', () => { set({ open: !cfg.open }); showFold(); }, { className: 'wmhg-fold' });
+      fold.append(el('small'));
+      const showFold = () => { fold.setAttribute('aria-expanded', String(!!cfg.open)); box.classList.toggle('wmhg-closed', !cfg.open); };
       showFold();
       box.append(el('header', {}, fold, button('Refresh', refresh)), note, list,
         el('details', {}, el('summary', { textContent: 'Settings' }),
@@ -361,11 +370,13 @@
     const t = now();
     const words = failed ? `${failed}${data ? ` Showing numbers from ${span(t - data.at)} ago.` : ''}` : data ? '' : 'Loading…';
     if (note.textContent !== words) note.textContent = words;
-    if (!data) return;
+    const line = box.querySelector('.wmhg-fold small'); // all you see while it is folded
+    if (!data) { line.textContent = words; return; }
     const state = JSON.stringify([Math.floor(t / 60), data, cfg]);
     if (state === healthDrawn) return;
     healthDrawn = state;
     const cool = (name, key) => { const at = data.cools[key]; return at > t ? row(name, span(at - t), `Ready at ${timeOf(at)}`) : row(name, 'Ready', '', 'easy'); };
+    line.textContent = data.loss >= cfg.risk ? 'Education at risk' : data.cools.drug > t ? `Drugs in ${span(data.cools.drug - t)}` : 'Drugs ready';
     list.replaceChildren(...medRows(t), ...addictionRows(t),
       data.company && data.company.loss != null ? row('Company', data.company.loss ? `−${data.company.loss} effectiveness` : 'No loss', 'From addiction, as of the last company update', data.company.loss > 10 ? 'no' : data.company.loss ? 'fair' : 'easy') : '',
       cool('Drug cooldown', 'drug'), cool('Booster cooldown', 'booster'), cool('Medical cooldown', 'medical'),
@@ -377,6 +388,51 @@
     if (!spot || !data || !(data.loss >= cfg.risk)) { box.remove(); return; }
     box.replaceChildren(el('p', { className: 'wmhg-warn', textContent: `Your addiction is at −${data.loss}% stats. Torn can remove you from a course at high addiction, and you would start it over. Go to rehab first.` }));
     if (!box.isConnected) spot.prepend(box);
+  }
+
+  /* ---- overdose insurance (sold by ffscouter.com, not by Wingman) ---- */
+
+  const insureBox = panel('Overdose insurance');
+  insureBox.classList.add('wmhg-insure');
+  async function copy(text, b) {
+    const was = b.textContent, t = el('textarea', { value: text });
+    document.body.append(t); t.select();
+    let ok = document.execCommand('copy'); // the newer clipboard call is refused inside some apps
+    t.remove();
+    if (!ok) try { await navigator.clipboard.writeText(text); ok = true; } catch { /* the text can still be selected by hand */ }
+    b.textContent = ok ? 'Copied' : 'Hold the text to copy';
+    setTimeout(() => { b.textContent = was; }, 2000);
+  }
+  function planCard(p) {
+    const send = el('b'), pays = el('span'), times = el('select', {}, ...Array.from({ length: p.most }, (_, i) => el('option', { value: i + 1, textContent: `${i + 1}x` })));
+    const count = () => { const n = Number(times.value); send.textContent = `Send ${p.cost * n} Xanax`; pays.textContent = `Pays ${p.pays * n} Xanax per overdose, or ${p.paysMore * n} if your faction has Overdosing X.`; };
+    times.onchange = count; count();
+    return el('li', {}, el('span', { textContent: p.name }), send,
+      el('small', {}, `Covers ${p.lasts} from when you send it. `, pays),
+      p.most > 1 ? el('label', {}, el('span', { textContent: 'How much cover' }), times) : '',
+      el('div', { className: 'wmhg-copy' }, el('span', {}, 'To ', el('a', { href: `https://www.torn.com/profiles.php?XID=${p.toId}`, textContent: `${p.to} [${p.toId}]` })), button('Copy name', e => copy(`${p.to} [${p.toId}]`, e.target))),
+      el('div', { className: 'wmhg-copy' }, el('span', {}, 'Message ', el('code', { textContent: p.message })), button('Copy message', e => copy(p.message, e.target))));
+  }
+  async function openInsurance(item, name, list) {
+    const head = el('header', {}, el('b', { textContent: `${name} overdose insurance` }), button('Close', () => insureBox.remove()));
+    const say = (...kids) => insureBox.replaceChildren(head, ...kids);
+    say(el('p', { textContent: 'Loading plans…' }));
+    list.before(insureBox);
+    insureBox.scrollIntoView({ block: 'center' });
+    try {
+      const plans = odPlans(JSON.parse((await window.PDA_httpGet('https://ffscouter.com/api/v1/od-insurance/plans')).responseText), item); // public list: no key is sent
+      if (!plans.length) { say(el('p', { textContent: 'FF Scouter is not selling this cover right now.' })); return; }
+      say(el('p', { textContent: 'Sold by FF Scouter, a player-run service. Torn and Wingman do not guarantee it. In the Xanax row tap Send, then enter the name, the amount and this exact message. Do it before you take the drug.' }),
+        el('ul', {}, ...plans.map(planCard)),
+        el('p', {}, 'If you overdose, forward that event to the same player within 48 hours after the cover ends, unless FF Scouter detects it for you. ', el('a', { href: 'https://ffscouter.com/guides/od-insurance', target: '_blank', textContent: 'How it works' })));
+    } catch { say(el('p', { textContent: 'FF Scouter did not answer.' }), button('Try again', () => openInsurance(item, name, list))); }
+  }
+  function drawInsurance() {
+    for (const [item, name] of [[206, 'Xanax'], [197, 'Ecstasy']]) for (const row of document.querySelectorAll(`ul.items-cont > li[data-item="${item}"]`)) {
+      const spot = row.querySelector('.title .name-wrap');
+      if (!spot || row.querySelector('.wmhg-od')) continue;
+      spot.append(button('Insure', e => { e.preventDefault(); e.stopPropagation(); openInsurance(item, name, row.parentNode); }, { className: 'wmhg-od', ariaLabel: `Overdose insurance for ${name}` }));
+    }
   }
 
   /* ---- start ---- */
@@ -394,8 +450,11 @@
 .wmhg .wmhg-fold{flex:1;padding:0;font-size:16px;text-align:left;color:#ffb627;background:none}
 .wmhg-fold::before{content:'\\25BE';display:inline-block;width:20px}
 .wmhg-fold[aria-expanded=false]::before{content:'\\25B8'}
-.wmhg-closed{padding-top:2px;padding-bottom:2px}
-.wmhg-closed>ul,.wmhg-closed>details,.wmhg-closed .wmhg-fold+button{display:none}
+.wmhg-closed{padding-top:0;padding-bottom:0}
+.wmhg-closed .wmhg-fold{display:flex;align-items:center;font-size:14px}
+.wmhg-fold small{margin-left:auto;font:14px Arial,sans-serif;color:#ede7d3}
+.wmhg:not(.wmhg-closed) .wmhg-fold small{display:none}
+.wmhg-closed>p,.wmhg-closed>ul,.wmhg-closed>details,.wmhg-closed .wmhg-fold+button{display:none}
 .wmhg :focus-visible{outline:2px solid #fff;outline-offset:2px}
 .wmhg input:not([type=checkbox]),.wmhg select{width:100%;min-height:40px;padding:0 8px;font:16px Arial,sans-serif;color:#ede7d3;background:#2d2b22;border:1px solid #6d6750;border-radius:4px}
 .wmhg [aria-invalid=true]{border-color:#ff7a62!important}
@@ -413,6 +472,11 @@
 .wmhg li[data-level=fair] b,.wmhg li[data-level=need] b{color:#ffd166}
 .wmhg li[data-level=no] b{color:#ff9f8a}
 .wmhg summary{min-height:40px;line-height:40px;color:#ede7d3;cursor:pointer}
+.wmhg-od{margin-left:8px;padding:4px 10px;font:bold 12px/18px Arial,sans-serif;color:#17160f;background:#ffb627;border:0;border-radius:4px;cursor:pointer;vertical-align:middle}
+.wmhg label{flex-basis:100%;margin-top:8px}
+.wmhg a{color:#74c0fc}
+.wmhg-copy{display:flex;flex-basis:100%;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.wmhg-copy code{font:bold 14px monospace;color:#ffb627;user-select:all;-webkit-user-select:all}
 [data-wmhg-gym]::after{content:attr(data-wmhg-gym);display:block;margin:4px 6px;padding:3px 6px;font:bold 12px/1.3 Arial,sans-serif;border-radius:3px;color:#10240a;background:#8fd07c}
 [data-wmhg-level=fair]::after,[data-wmhg-level=need]::after{color:#2a1d00;background:#ffd166}
 [data-wmhg-level=no]::after{color:#fff;background:#b3261e}` }));
@@ -420,6 +484,7 @@
   if (place === 'gym') { startGym(); return; }
   const stale = age => !data || now() - data.at >= age;
   drawHealth();
+  if (page === 'item') { drawInsurance(); setInterval(() => { if (!document.hidden) drawInsurance(); }, 1000); } // the Drugs list loads when its tab is tapped
   if (stale(60)) refresh();
   setInterval(() => {
     if (document.hidden) return;

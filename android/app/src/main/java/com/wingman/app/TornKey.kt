@@ -26,15 +26,15 @@ object TornKey {
         }
     }
 
-    // An empty key forgets the saved one.
-    fun save(c: Context, key: String) {
-        if (key.isEmpty()) return Prefs.put(c, "torn_key", "")
+    // An empty key forgets the saved one. An added script can have a key of its own, in its own slot.
+    fun save(c: Context, key: String, slot: String = "torn_key") {
+        if (key.isEmpty()) return Prefs.put(c, slot, "")
         val x = Cipher.getInstance(MODE).apply { init(Cipher.ENCRYPT_MODE, secret()) }
-        Prefs.put(c, "torn_key", Base64.encodeToString(x.iv + x.doFinal(key.toByteArray()), Base64.NO_WRAP))
+        Prefs.put(c, slot, Base64.encodeToString(x.iv + x.doFinal(key.toByteArray()), Base64.NO_WRAP))
     }
 
-    fun get(c: Context): String {
-        val b = Prefs.get(c, "torn_key").ifEmpty { return "" }.let { Base64.decode(it, Base64.NO_WRAP) }
+    fun get(c: Context, slot: String = "torn_key"): String {
+        val b = Prefs.get(c, slot).ifEmpty { return "" }.let { Base64.decode(it, Base64.NO_WRAP) }
         return try { String(Cipher.getInstance(MODE).apply { init(Cipher.DECRYPT_MODE, secret(), GCMParameterSpec(128, b, 0, 12)) }.doFinal(b, 12, b.size - 12)) }
         catch (e: java.security.GeneralSecurityException) { "" } // the phone lost its secure key: ask for the Torn key again
     }

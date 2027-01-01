@@ -15,6 +15,7 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowManager
 import android.webkit.*
 import android.widget.*
 import androidx.webkit.JavaScriptReplyProxy
@@ -74,7 +75,8 @@ class TornActivity : Activity() {
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(shots, -1, -2); addView(page, LinearLayout.LayoutParams(-1, 0, 1f)) }
         root = LinearLayout(this).apply { setBackgroundColor(INK) }
         setContentView(root)
-        arrange(); markShots()
+        arrange(); markShots(); keepOn()
+        scriptsSeen = Prefs.get(this, "scripts_changed")
         root.setOnApplyWindowInsetsListener { v, i ->
             if (Build.VERSION.SDK_INT >= 30) {
                 val e = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
@@ -92,7 +94,20 @@ class TornActivity : Activity() {
 
         if (b == null || web.restoreState(b) == null) web.loadUrl(wanted(intent) ?: HOME)
         if (Prefs.get(this, "layouts").isEmpty()) askLayouts()
+        if (AddedScripts.checkDue(this)) net.execute { // twice a day at most
+            val n = AddedScripts.checkUpdates(this)
+            if (n > 0) runOnUiThread { if (!isDestroyed) Toast.makeText(this, if (n == 1) "1 script has an update: Menu, Scripts" else "$n scripts have an update: Menu, Scripts", Toast.LENGTH_LONG).show() }
+        }
     }
+
+    // Back from the Scripts screen: run what was added, changed or switched there.
+    private var scriptsSeen = ""
+    override fun onResume() {
+        super.onResume()
+        val now = Prefs.get(this, "scripts_changed")
+        if (now != scriptsSeen) { scriptsSeen = now; addScripts(); web.reload() }
+    }
+    private fun keepOn() = if (Prefs.get(this, "screen_on") == "1") window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
     // Only Torn's own pages open in here, whoever sent the address.
     private fun wanted(i: Intent?) = i?.dataString?.takeIf { isTorn(Uri.parse(it)) }
@@ -162,15 +177,39 @@ class TornActivity : Activity() {
             addView(action("A−") { step(-10) }.apply { contentDescription = "Smaller text" }, LinearLayout.LayoutParams(0, dp(52), 1f)); addView(now, LinearLayout.LayoutParams(0, -2, 1f))
             addView(action("A+") { step(10) }.apply { contentDescription = "Larger text" }, LinearLayout.LayoutParams(0, dp(52), 1f))
         })
-        title("Wingman scripts")
-        val scripts = Script.all(this)
-        scripts.forEach { s -> switch(s.name, Script.isOn(this, s)) { Script.setOn(this, s, it); addScripts(); d.setOnDismissListener { web.reload() } } }
+        val updates = AddedScripts.updates(this)
+        grid(listOf((if (updates > 0) "Scripts ($updates to update)" else "Scripts") to { startActivity(Intent(this, ScriptsActivity::class.java)) }, "Torn key" to { askKey() }, "Find on page" to { find() },
+            "Clear saved pages" to { web.clearCache(true); web.reload(); Toast.makeText(this, "Cleared. You stay logged in.", Toast.LENGTH_SHORT).show() }))
         title("Settings")
+        switch("Hide Torn's chat", Prefs.get(this, "no_chat") == "1") { Prefs.put(this, "no_chat", if (it) "1" else ""); addScripts(); d.setOnDismissListener { web.reload() } }
+        switch("Keep the screen on", Prefs.get(this, "screen_on") == "1") { Prefs.put(this, "screen_on", if (it) "1" else ""); keepOn() }
         switch("Open widgets and alerts in this app", Opener.here(this)) { Prefs.put(this, "open_in_pda", if (it) "" else "1") }
         switch("Save page layouts to improve the look", Prefs.get(this, "layouts") == "1") { Prefs.put(this, "layouts", if (it) "1" else "0"); addScripts() }
         switch("Developer mode: send a screenshot of every page", Prefs.get(this, "shots") == "1") { Prefs.put(this, "shots", if (it) "1" else ""); markShots() }
-        grid(listOf("Torn key" to { askKey() }, "Wingman settings" to { startActivity(Intent(this, MainActivity::class.java)) }))
+        grid(listOf("Wingman settings" to { startActivity(Intent(this, MainActivity::class.java)) }))
         d.show()
+    }
+
+    // ---- Find on page ----
+    private var finder: View? = null
+    private fun find() {
+        if (finder != null) return
+        val f = EditText(this).apply { hint = "Find on this page"; textSize = 16f; setTextColor(PAPER); setHintTextColor(DIM); isSingleLine = true; imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH }
+        fun step(forward: Boolean) = web.findNext(forward)
+        val strip = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(CARD); setPadding(dp(8), 0, 0, 0)
+            addView(f, LinearLayout.LayoutParams(0, dp(52), 1f))
+            addView(action("↑") { step(false) }.apply { contentDescription = "Previous match" }, dp(52), dp(52)); addView(action("↓") { step(true) }.apply { contentDescription = "Next match" }, dp(52), dp(52))
+            addView(action("×") { web.clearMatches(); body.removeView(finder); finder = null; getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(f.windowToken, 0) }.apply { contentDescription = "Close find" }, dp(52), dp(52))
+        }
+        f.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(t: android.text.Editable) = web.findAllAsync(t.toString())
+            override fun beforeTextChanged(t: CharSequence, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(t: CharSequence, a: Int, b: Int, c: Int) = Unit
+        })
+        f.setOnEditorActionListener { _, _, _ -> step(true); true }
+        finder = strip; body.addView(strip, 0, LinearLayout.LayoutParams(-1, -2)); f.requestFocus()
+        getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(f, 0)
     }
 
     private fun askKey() {
@@ -200,31 +239,61 @@ class TornActivity : Activity() {
         fun asset(f: String) = assets.open("torn/$f").bufferedReader().use { it.readText() }
         add(asset("bridge.js"))
         if (Prefs.get(this, "layouts") == "1") add(asset("layout.js"))
-        Script.all(this).filter { Script.isOn(this, it) }.forEach { add(it.wrapped()) }
+        if (Prefs.get(this, "no_chat") == "1") add("(function(){if(window.top!==window)return;function f(){var s=document.createElement('style');s.textContent='#chatRoot{display:none!important}';document.documentElement.append(s)}if(document.documentElement)f();else document.addEventListener('DOMContentLoaded',f)})();")
+        (Script.own(this) + AddedScripts.all(this).map { it.script }).filter { Script.isOn(this, it) }.forEach { add(it.wrapped()) }
+        readHosts = AddedScripts.readHosts(this); keyHosts = AddedScripts.keyHosts(this)
     }
 
     // A script asks the app to read an address, or hands over a page layout.
+    private var readHosts = emptySet<String>()
+    private var keyHosts = emptySet<String>()
     private fun answer(data: String, reply: JavaScriptReplyProxy) {
         val m = try { JSONObject(data) } catch (e: org.json.JSONException) { return }
         val out = JSONObject().put("id", m.optInt("id"))
-        net.execute {
-            m.optJSONObject("layout")?.let { l -> if (Prefs.get(this, "layouts") == "1") out.put("ok", Api.send(this, "POST", "/layout", l.toString()).first == 200) } ?: read(m.optString("get"), out)
-            runOnUiThread { if (!isDestroyed) reply.postMessage(out.toString()) }
-        }
+        fun work(job: () -> Unit) = net.execute { job(); runOnUiThread { if (!isDestroyed) reply.postMessage(out.toString()) } }
+        m.optJSONObject("layout")?.let { l -> return work { if (Prefs.get(this, "layouts") == "1") out.put("ok", Api.send(this, "POST", "/layout", l.toString()).first == 200) } }
+        m.optString("toast").take(200).ifEmpty { null }?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show(); return reply.postMessage(out.toString()) }
+        val ask = m.optJSONObject("http") ?: return
+        val host = Script.hostOf(ask.optString("url")) ?: return reply.postMessage(out.put("error", "Wingman does not read from that address").toString())
+        val withKey = ask.toString().contains(Script.STAND_IN)
+        permit(host, withKey) { ok -> if (ok) work { read(ask, withKey, out) } else reply.postMessage(out.put("error", "$host is not allowed in Wingman").toString()) }
     }
 
-    private fun read(asked: String, out: JSONObject) {
-        val key = TornKey.get(this)
-        if (Script.needsKey(asked) && key.isEmpty()) { out.put("status", 200).put("text", Script.noKey()); return }
-        val url = Script.request(asked, key) ?: run { out.put("error", "Wingman does not read from that address"); return }
+    // The player decides once for each new site a script wants. A refusal lasts until the app is closed.
+    private val asking = mutableMapOf<String, MutableList<(Boolean) -> Unit>>()
+    private val denied = mutableSetOf<String>()
+    private fun permit(host: String, withKey: Boolean, then: (Boolean) -> Unit) {
+        if (Script.mayRead(host, readHosts) && !withKey || withKey && Script.mayHaveKey(host, keyHosts)) return then(true)
+        val what = "$host $withKey"
+        if (what in denied) return then(false)
+        asking[what]?.let { it.add(then); return }
+        asking[what] = mutableListOf(then)
+        fun done(ok: Boolean) {
+            if (ok) { AddedScripts.allow(this, host, withKey); readHosts = AddedScripts.readHosts(this); keyHosts = AddedScripts.keyHosts(this) } else denied += what
+            asking.remove(what)?.forEach { it(ok) }
+        }
+        AlertDialog.Builder(this).setCancelable(false).setTitle(if (withKey) "Send your Torn key to $host?" else "Let a script use $host?")
+            .setMessage(if (withKey) "A script on this page wants to send your Torn key to $host. Whoever runs that site can then read everything your key allows. Only allow sites you trust." else "A script on this page wants to send and receive data at $host.")
+            .setPositiveButton("Allow") { _, _ -> done(true) }.setNegativeButton("Don't allow") { _, _ -> done(false) }.show()
+    }
+
+    private fun read(ask: JSONObject, withKey: Boolean, out: JSONObject) {
+        val asked = ask.optString("url"); val key = TornKey.get(this)
+        if (withKey && key.isEmpty()) { out.put("status", 200).put("text", Script.noKey()); return }
+        fun fill(s: String) = if (withKey) s.replace(Script.STAND_IN, key) else s
         try {
-            val h = URL(url).openConnection() as HttpURLConnection
+            val h = URL(fill(asked)).openConnection() as HttpURLConnection
+            h.requestMethod = ask.optString("method", "GET")
             h.connectTimeout = 15000; h.readTimeout = 60000
             h.setRequestProperty("User-Agent", "Wingman/${BuildConfig.VERSION_NAME} (Android)") // api.torn.com answers 403 to Android's default one
-            h.instanceFollowRedirects = url == asked // never carry the key to another address
+            ask.optJSONObject("headers")?.let { l -> l.keys().forEach { k -> if (k.lowercase() !in setOf("user-agent", "host", "cookie", "content-length", "connection", "accept-encoding")) h.setRequestProperty(k, fill(l.getString(k))) } }
+            h.instanceFollowRedirects = !withKey // never carry the key to another address
+            if (!ask.isNull("body") && h.requestMethod != "GET") { h.doOutput = true; h.outputStream.use { it.write(fill(ask.getString("body")).toByteArray()) } }
             val s = h.responseCode
             out.put("status", s).put("text", (if (s < 400) h.inputStream else h.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty())
+            out.put("headers", h.headerFields.filterKeys { it != null }.entries.joinToString("\r\n") { "${it.key}: ${it.value.joinToString(", ")}" })
         } catch (e: java.io.IOException) { out.put("error", "Could not reach ${Uri.parse(asked).host}") }
+        catch (e: IllegalArgumentException) { out.put("error", "That request is not valid") }
     }
 
     // ---- Developer mode: a screenshot of every page the player opens, a few seconds after it settles ----
