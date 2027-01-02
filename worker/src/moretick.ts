@@ -1,5 +1,5 @@
 import { get, isTransient } from '../../backend/src/torn.ts';
-import { parseCalendar, parseEvents, wasAttacked, parseEducation, parseRefills, parseCasino, secsToReset, trainsFor, parseWar, nextNetWorth, topBounty, parseHeld, parsePrices, dips, portfolioValue, type War } from '../../backend/src/more.ts';
+import { parseCalendar, parseEvents, wasAttacked, parseEducation, parseRefills, parseCasino, secsToReset, trainsFor, parseWar, nextNetWorth, topBounty, parseHeld, parseReady, parsePrices, dips, portfolioValue, type War } from '../../backend/src/more.ts';
 import { sharedCalendar, sharedBounties, sharedGyms, sharedStocks, getStockHist } from './shared.ts';
 import type { Evt } from '../../backend/src/events.ts';
 
@@ -89,13 +89,16 @@ export async function refreshMore(key: string, st: any, t: number, user: any, en
   // Bounties (shared, cached) and stocks (your holdings, with shared price history).
   const b = await sharedBounties(t);
   m.bounty = b ? topBounty(b, Number(user?.level ?? 0), t) : null;
-  const held = await call('stocks', 600, async () => parseHeld(await q('/user/?selections=stocks')));
-  if (held) s.held = held;
+  const held = await call('stocks', 600, async () => { const j = await q('/user/?selections=stocks'); return { held: parseHeld(j), ready: parseReady(j) }; });
+  if (held) { s.held = held.held; s.ready = held.ready; }
   const prices = await sharedStocks(t);
   if (s.held && prices) {
     const p = parsePrices(prices), found = dips(await getStockHist(), p, s.held);
     m.stocks = { value: portfolioValue(p, s.held), held: Object.keys(s.held).length, dips: found.map(d => d.acr) };
     for (const d of found) out.push({ key: `dip:${d.id}:${day(t)}`, type: 'stock_dip', text: `${d.acr} is ${Math.round((1 - d.price / d.avg) * 100)}% under its recent average`, url: 'https://www.torn.com/page.php?sid=stocks' });
+    // Once per payout: told again only after Torn stopped saying it is ready.
+    for (const id of s.ready ?? []) if (p[id]?.pays && !s.readyTold?.includes(id)) out.push({ key: `benefit:${id}:${day(t)}`, type: 'benefit_ready', text: `${p[id].acr} benefit is ready to collect: ${p[id].pays}`, url: 'https://www.torn.com/page.php?sid=stocks' });
+    s.readyTold = s.ready;
   } else m.stocks = null;
 
   const cal = await sharedCalendar(t);

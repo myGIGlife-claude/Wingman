@@ -65,7 +65,10 @@ export function topBounty(j: any, myLevel: number, now: number, slack = 15): { b
 
 // ---- Stocks ----
 export const parseHeld = (j: any): Record<string, number> => Object.fromEntries(Object.values<any>(j?.stocks ?? {}).filter(s => num(s?.stock_id) !== null).map(s => [String(s.stock_id), num(s.total_shares) ?? 0]));
-export const parsePrices = (j: any): Record<string, { price: number; name: string; acr: string; need: number }> => Object.fromEntries(Object.values<any>(j?.stocks ?? {}).filter(s => num(s?.stock_id) !== null && num(s?.current_price) !== null).map(s => [String(s.stock_id), { price: num(s.current_price)!, name: String(s.name ?? ''), acr: String(s.acronym ?? ''), need: num(s.benefit?.requirement) ?? 0 }]));
+// Held stocks whose benefit is waiting to be collected.
+export const parseReady = (j: any): string[] => Object.values<any>(j?.stocks ?? {}).filter(s => num(s?.stock_id) !== null && Number(s?.benefit?.ready) === 1).map(s => String(s.stock_id));
+// pays: what you collect, empty for benefits that simply work all the time.
+export const parsePrices = (j: any): Record<string, { price: number; name: string; acr: string; need: number; pays: string }> => Object.fromEntries(Object.values<any>(j?.stocks ?? {}).filter(s => num(s?.stock_id) !== null && num(s?.current_price) !== null).map(s => [String(s.stock_id), { price: num(s.current_price)!, name: String(s.name ?? ''), acr: String(s.acronym ?? ''), need: num(s.benefit?.requirement) ?? 0, pays: s.benefit?.type === 'active' ? String(s.benefit.description ?? '') : '' }]));
 // A held stock that sits well under its recent average (needs enough history to mean something).
 export function dips(hist: Record<string, [number, number][]>, prices: Record<string, { price: number; acr: string }>, held: Record<string, number>, drop = 0.07, minPoints = 12) {
   const out: { id: string; acr: string; price: number; avg: number }[] = [];
