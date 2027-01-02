@@ -38,6 +38,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".TargetsActivity" android:exported="false" android:label="Targets" android:taskAffinity="com.wingman.app.torn" />
+        <activity android:name=".InboxActivity" android:exported="false" android:label="Alerts" android:taskAffinity="com.wingman.app.torn" />
         <activity android:name=".ScriptsActivity" android:exported="false" android:label="Scripts" android:taskAffinity="com.wingman.app.torn" />
 
         <activity android:name=".LayoutActivity" android:exported="true">

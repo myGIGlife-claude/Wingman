@@ -25,6 +25,7 @@ object Notifier {
     }
 
     fun alert(c: Context, text: String, url: String?) {
+        Inbox.add(c, text, url)
         val b = Notification.Builder(c, ALERTS)
             .setSmallIcon(R.drawable.ic_launcher).setContentTitle("Wingman").setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text)).setAutoCancel(true)

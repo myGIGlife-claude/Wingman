@@ -140,14 +140,15 @@ class NowView(c: Context, private val act: Act) : ScrollView(c) {
 
     private fun row(l: Later) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(62); setPadding(dp(20), dp(10), dp(20), dp(10)); background = press(null, 0x22FFFFFF)
-        addView(text(Tiles.clock(l.at), 21f, AMBER, board).apply { minWidth = dp(84) })
+        val day = Tiles.dayOf(l.at, System.currentTimeMillis() / 1000)
+        addView(col(text(Tiles.clock(l.at), 21f, AMBER, board).apply { minWidth = dp(84) }).apply { if (day != null) addView(text(day, 15f, SOFT).apply { setPadding(0, dp(3), 0, 0) }) })
         addView(col(text(l.title, 16f, CREAM, semi)).apply { if (l.sub.isNotEmpty()) addView(text(l.sub, 15f, SOFT).apply { setPadding(0, dp(3), 0, 0) }) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
         val left = Ticker(context, 21f, CREAM, board); clocks += left to l.at; addView(left)
-        contentDescription = "${l.title} at ${Tiles.clock(l.at)}"; setOnClickListener { act.open(l.url) }; asButton()
+        contentDescription = "${l.title} ${day.orEmpty()} at ${Tiles.clock(l.at)}"; setOnClickListener { act.open(l.url) }; asButton()
     }
 
     private fun places(wide: Boolean) = col().apply {
-        listOf(Triple("Torn home", R.drawable.t_home, Moves.SHOP), Triple("Targets", R.drawable.i_target_ink, Moves.TORN + "page.php?sid=list&type=targets"), Triple("Faction", R.drawable.t_faction, Moves.FACTION), Triple("Spin the wheel", R.drawable.i_spin_ink, Moves.TORN + "page.php?sid=spinTheWheel")).chunked(2).forEach { pair ->
+        listOf(Triple("Torn home", R.drawable.t_home, Moves.SHOP), Triple("Targets", R.drawable.i_target_ink, Moves.TORN + "app:targets"), Triple("Alerts", R.drawable.t_bell, Moves.TORN + "app:alerts"), Triple("Faction", R.drawable.t_faction, Moves.FACTION), Triple("Item market", R.drawable.i_cart_ink, Moves.TORN + "page.php?sid=ItemMarket"), Triple("Spin the wheel", R.drawable.i_spin_ink, Moves.TORN + "page.php?sid=spinTheWheel")).chunked(2).forEach { pair ->
             addView(LinearLayout(context).apply { pair.forEach { (name, icon, url) -> addView(LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(56); setPadding(dp(14), dp(8), dp(10), dp(8)); background = press(shape(DARK, 10, EDGE), 0x33FFFFFF)
                 addView(ImageView(context).apply { setImageResource(icon); imageTintList = ColorStateList.valueOf(AMBER) }, dp(24), dp(24)); addView(text(name, 16f, CREAM, semi).apply { setPadding(dp(10), 0, 0, 0) })

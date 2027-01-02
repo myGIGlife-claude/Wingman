@@ -33,10 +33,10 @@ import java.util.concurrent.Executors
 class TornActivity : Activity() {
     private class Place(val name: String, val path: String)
     private val icons = mapOf("item.php" to R.drawable.i_box_ink, "gym.php" to R.drawable.t_gym, "page.php?sid=crimes" to R.drawable.t_crimes, "page.php?sid=travel" to R.drawable.i_fly_dim,
-        "index.php" to R.drawable.t_home, "factions.php?step=your" to R.drawable.t_faction, "page.php?sid=list&type=targets" to R.drawable.i_target_ink, "page.php?sid=ItemMarket" to R.drawable.i_cart_ink, "casino.php" to R.drawable.i_spin_ink)
+        "index.php" to R.drawable.t_home, "factions.php?step=your" to R.drawable.t_faction, "app:targets" to R.drawable.i_target_ink, "app:alerts" to R.drawable.t_bell, "page.php?sid=list&type=targets" to R.drawable.i_target_ink, "page.php?sid=ItemMarket" to R.drawable.i_cart_ink, "casino.php" to R.drawable.i_spin_ink)
     private val more = listOf(
         Place("Torn home", "index.php"), Place("City", "city.php"), Place("Faction", "factions.php?step=your"), Place("Messages", "messages.php"), Place("Events", "page.php?sid=events"),
-        Place("Targets", "page.php?sid=list&type=targets"), Place("Hospital", "hospitalview.php"), Place("Jail", "jailview.php"), Place("Bazaar", "bazaar.php"),
+        Place("Targets", "app:targets"), Place("Alerts", "app:alerts"), Place("Torn target list", "page.php?sid=list&type=targets"), Place("Hospital", "hospitalview.php"), Place("Jail", "jailview.php"), Place("Bazaar", "bazaar.php"),
         Place("Item market", "page.php?sid=ItemMarket"), Place("Auctions", "amarket.php"), Place("Stocks", "page.php?sid=stocks"), Place("Education", "education.php"),
         Place("Missions", "page.php?sid=missions"), Place("Forums", "forums.php"), Place("Casino", "casino.php"))
 
@@ -135,7 +135,11 @@ class TornActivity : Activity() {
     }
 
     private val moves = object : NowView.Act {
-        override fun open(url: String) { showNow(false); web.loadUrl(url) }
+        // Wingman's own screens share the buttons and menu with Torn's pages.
+        override fun open(url: String) {
+            val own = when (url) { HOME + "app:targets" -> TargetsActivity::class.java; HOME + "app:alerts" -> InboxActivity::class.java; else -> null }
+            if (own != null) startActivity(Intent(this@TornActivity, own)) else { showNow(false); web.loadUrl(url) }
+        }
         override fun setUp() = startActivity(Intent(this@TornActivity, AccountActivity::class.java))
         override fun retry() { asked = 0; say("Trying again…"); drawNow() }
         override fun bought() { say("Marking bought…"); net.execute { val ok = Api.call(this@TornActivity, "POST", "/bought") != null && Api.refresh(this@TornActivity, true); runOnUiThread { if (!isDestroyed) say(if (ok) "Marked as bought" else "Could not save that. Check your connection and try again.") } } }

@@ -72,6 +72,12 @@ object Tiles {
     fun flyBlocked(f: JSONObject, now: Long): Boolean = f.optBoolean("ocNow") || (f.l("flyOkUntil")?.let { now > it } ?: false)
 
     fun clock(epoch: Long): String = SimpleDateFormat("h:mm a", Locale.US).format(Date(epoch * 1000))
+    // The day of a time that is not today, or null when the clock alone is clear: today, or less than 12 hours away.
+    fun dayOf(epoch: Long, now: Long): String? {
+        val day = SimpleDateFormat("yyyyMMdd", Locale.US); val far = Math.abs(epoch - now)
+        if (far < 12 * 3600 || day.format(Date(epoch * 1000)) == day.format(Date(now * 1000))) return null
+        return SimpleDateFormat(if (far < 6 * 86400) "EEE" else "MMM d", Locale.US).format(Date(epoch * 1000))
+    }
     fun dur(secs: Long): String { val h = secs / 3600; val m = (secs % 3600) / 60; return if (h > 0) "${h}h ${m.toString().padStart(2, '0')}m" else "${m}m" }
     fun long(secs: Long): String = if (secs >= 365 * 86400) "${secs / (365 * 86400)}y+" else if (secs >= 86400) "${secs / 86400}d ${(secs % 86400) / 3600}h" else dur(secs)
     fun money(n: Long): String = when {
