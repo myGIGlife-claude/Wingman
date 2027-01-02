@@ -19,8 +19,8 @@ android {
         applicationId = "com.wingman.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 76
-        versionName = "1.47"
+        versionCode = 77
+        versionName = "1.48"
         // The server every install talks to, built in so players never type it. Override with -Pwingman.backend=... for your own backend.
         buildConfigField("String", "DEFAULT_BACKEND", "\"${(project.findProperty("wingman.backend") as String?) ?: "https://wingman.mygiglife.workers.dev"}\"")
     }
@@ -35,7 +35,7 @@ android {
         }
     }
     buildTypes {
-        release { signingConfig = signingConfigs.findByName("release") }
+        release { isMinifyEnabled = true; isShrinkResources = true; proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"); signingConfig = signingConfigs.findByName("release") }
     }
 }
 

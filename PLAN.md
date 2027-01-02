@@ -1,9 +1,13 @@
-Last updated: 2027-01-02 14:43 UTC
+Last updated: 2027-01-02 18:00 UTC
 
 ## Goal
 Wingman (Torn OC run helper): Cloudflare Worker (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
 
 ## Current task
+v1.48 (code 77), in review (Jonathan OK 2027-01-02, server deploy included): alert when a stock benefit is ready (on by default), profile plates flat on the closed phone, updates without a checksum refused, refresh only with internet, unused code removed from the release build (test the RELEASE build on an emulator, GitHub's walk-through uses debug).
+His real screenshots confirm Jail, Awards, gym marks and flat Forgery.
+Tonight (2027-01-02, hotel): Jonathan connects his Razr Fold over Tailscale + wireless debugging; first closed, then open. Ask first about Torn's rule on automated page opening; only open pages, never press an action button (buy, attack, bust, train, commit, send, equip).
+
 v1.47 (code 76), published 2027-01-02, PR 24: every panel folds with a tap on its title and stays that way (Jonathan 2027-01-02: past and future additions). City list and the bazaar shop panel now remember it too.
 
 v1.46 (code 75), published 2027-01-02, PR 23: Closest awards folds with a tap on its title and stays that way (Jonathan asked 2027-01-02).
@@ -86,7 +90,7 @@ Google login: Torn PDA's public docs (docs/webview/remote-debugging.md) show it 
 - [ ] v1.23 Torn screen (see Current task). Done when: tests pass, seen on a small phone and the fold, Jonathan logs in and plays with it.
 - [ ] New look, page by page: read saved layouts from R2 (`layouts/<page>-<phone|fold|wide>.json`, text blanked on the phone), then one stylesheet per page. Order: home, items, gym, crimes, then what Jonathan uses most. Done when: each page checked at phone and fold width and Jonathan likes it.
 - [ ] New app look (design approved by Jonathan 2027-01-01; Now screen and strip built in 1.26, the other screens follow one by one): "Now" screen with one colored next move and a flip-board time, a Wingman strip on top of Torn's pages, targets, alerts inbox, scripts, settings, sign-up, all buttons and messages, phone and open Fold. Source and tap-through check: `design/preview/`. Clickable: https://claude.ai/artifact/G6bS1WzTzoxyzrvs7Veey9 (private). Figma: file below, page "New look 2027-01". Bottom bar change: Now replaces Home; Torn home moves to Now and Menu. Done when: Jonathan approves it, then built in Kotlin screen by screen (Now first).
-- [ ] App hardening (next version): updater sha check fail-closed, drop unused REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, R8 minify, WorkManager network constraint
+- [x] App hardening (1.48): updater sha check fail-closed, drop unused REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, R8 minify, WorkManager network constraint
 - [x] 2026-12-20 Removed the retired Cloud Run deploy scripts from infra/ (Jonathan OK)
 - [x] 2026-12-27 Bazaar Fill userscript v1.0.0 (lowest of item market and bazaars, undercut $ or %, keep N). Buttons confirmed on Jonathan's real page. v1.1.0: settings link in the title bar, bigger movable message, choice of price sources, All button (ignores keep), long names no longer hide the buttons. v1.2.0: says when a Torn City shop pays more (v2 torn/items value.shops, checked against the real API). v1.3.0: links in that message to the shop and to a listing below the shop price (links only: Torn bans scripted buying/selling). v1.4.0: Shop deals list (weav3r /api/marketplace lowest_price + torn/items). v1.5.0: Sell to shops list (v2 user/inventory, one call per category, vs the undercut lowest bazaar price). v1.5.1: items whose shop link was tapped are hidden until inventory.timestamp is newer (Torn caches inventory 15 min; the timestamp parameter does NOT bypass it). v1.6.0: also runs on shops.php and bigalgunshop.php: Sell here panel (saved list, Sold button, auto cross-off via `.sell-items-list li[data-item]`, UNVERIFIED on the real page) and Back to my list reopens the list. v1.7.0: the panel shows on every city shop page and makes its own list if there is none from the last hour (before, it silently showed nothing); shop links from the list open in the same tab so going back returns to the list. Torn PDA's X always leaves its browser (`_exitBrowserToApp`), a script can't change that. v1.8.0: Update prices button on Manage your Bazaar (one item a second, old and new price list, leaves risky ones alone, Torn's Save Changes stays manual). Tested on a mock page only; selectors `[class*="price___"] input` and the title bar come from public scripts, UNVERIFIED on the real page. v1.9.0 (Jonathan chose it): the price to beat skips a single item more than 5% below the next listing; Torn's green/red % is against market value, not the lowest price.
 - [x] 2026-12-27 Wingman Auction Item Compare userscript v1.0.0 (separate script, amarket.php): closest bazaar/item market/past auction matches vs the bid. Tested on a mock page with live API data; needs Jonathan's screenshot of the real auction page.
@@ -102,11 +106,11 @@ Google login: Torn PDA's public docs (docs/webview/remote-debugging.md) show it 
   - [x] 2. Wingman Targets 1.0.0 (2026-12-28): FF Scouter V2 (535292) + Bounty Hunter (574289); FF numbers still come from ffscouter.com. Left out: overdose insurance (its script presses Torn's buttons), flight tracking, FF Scouter's own paid bounties, blacklist, sounds. Mock page only; needs Jonathan's screenshots of a profile, the bounties page and a war page.
   - [x] 3. Wingman Health & Gym 1.0.0 (2026-12-28): Addiction Watch (566464) + Custom Gym Ratios (544362). Left out: trend chart, company addiction forecast (Jonathan isn't in a company now; the current penalty shows if he joins one), date of last overdose, Hot Turkey/Milk Sober book advice, pop-up alerts. Items page confirmed on Jonathan's real page. 1.1.0: tap the title to fold the health panel. Still needs a screenshot of the gym.
   - [x] 4. Wingman Company 1.0.0 (2026-12-28): Company Activity (430257) + auto-stock-fill (github.com/Kwack-Kwack/pda-userscripts). Fill also counts what is in stock, so everything runs out on the same day. Mock page only; can't be confirmed until Jonathan is in a company (stock page: director only).
-  - [ ] 5. Small ones: item locker (513784) into Wingman Bazaar; NPC times (486869, api.lzpt.io/loot); race presets (393632); OC role minimums (549404, reads the FORGE Google Sheet)
-  - [ ] 6. Wingman Merits: Merit Hunter+ (584036)
-  - [ ] 7. Jail bust odds and arson helper (arson goes into Wingman Crimes)
+  - [x] 5. Small ones: item locker (513784) into Wingman Bazaar; NPC times (486869, api.lzpt.io/loot); race presets (393632); OC role minimums (549404, reads the FORGE Google Sheet)
+  - [x] 6. Wingman Merits: Merit Hunter+ (584036)
+  - [x] 7. Jail bust odds and arson helper (arson goes into Wingman Crimes)
   - [x] 8. War page hospital timers: in Wingman Targets 1.0.0
-  - [ ] 9. Stock advisor
+  - [x] 9. Stock advisor
 
 ## Decisions
 - 2027-01-01: app builds run on GitHub only, never on the server (Jonathan: server too slow). The signing key stays here; `infra/ship.sh` signs and publishes.

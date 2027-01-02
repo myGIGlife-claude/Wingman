@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Look
 // @namespace    wingman.torn
-// @version      1.9.1
+// @version      1.10.0
 // @description  Makes Torn's pages fit phones and open folding phones. Changes only how a page looks.
 // @match        https://www.torn.com/*
 // @run-at       document-end
@@ -111,6 +111,10 @@
 .wml-app body.d.dark-mode .crimes-app{--crimes-crimeHeading-background:#2b2923;--crimes-crimeOption-bgColor:#1f1e1a;--crimes-crimeOption-hover-bgColor:#2b2923;--crimes-crimeOption-borderBottomColor:#121210;--crimes-crimeOption-image-bgGradient:none;--crimes-actionCallout-bgColor:#2b2923;--crimes-fullLock-panel-bgColor:#2b2923;--crimes-statsPanel-bgColor:#1f1e1a;--crimes-skeleton-element-color:#121210;--crimes-skeleton-group-dim-bg:rgba(31,30,26,.5)}
 /* Missions: the picture stays, the gray behind it and the text goes. */
 .wml-app #missionsMainContainer :is(.giver-wrap,.giver-tabs-wrap,.giver-tabs>li:not(.ui-state-active),.tab-cont>.info,.acc-header){background-color:#1f1e1a!important}
+/* Profile: level, rank and age on flat plates instead of shiny ones. */
+.wml-app .profile-wrapper .box-info :is(.box-value,.box-value>li,.l-ear,.r-ear){background:none!important}
+.wml-app .profile-wrapper .box-info .block-value{background:#2b2923!important;border-radius:8px}
+.wml-app .profile-wrapper .box-info :is(.reflection,.horizontal-divider){display:none!important}
 /* Recruit Citizens: flat tabs, the open one marked. */
 .wml-app .main-promotion-cont .tabs>li{background:#2b2923!important;border-color:#121210!important}
 .wml-app .main-promotion-cont .tabs>li.ui-state-active{background:#121210!important;box-shadow:inset 0 -3px #ffb627}

@@ -46,7 +46,7 @@ object Update {
                 while (true) { val n = ins.read(buf); if (n < 0) break; os.write(buf, 0, n); md.update(buf, 0, n); got += n; if (total > 0) progress((got * 100 / total).toInt()) }
             } }
             val sha = md.digest().joinToString("") { "%02x".format(it) }
-            if (i.sha.isNotEmpty() && !sha.equals(i.sha, true)) { out.delete(); lastFailure = "The download did not match its checksum. Try again."; null } else out
+            if (!sha.equals(i.sha, true)) { out.delete(); lastFailure = "The download did not match its checksum. Try again."; null } else out
         } catch (e: Exception) { lastFailure = "Download failed. Check your connection and try again."; null }
     }
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseEvents, wasAttacked, parseEducation, parseRefills, parseCasino, secsToReset, trainsFor, parseWar, parseCalendar, nextNetWorth, topBounty, parseHeld, parsePrices, dips, portfolioValue } from './more.ts';
+import { parseEvents, wasAttacked, parseEducation, parseRefills, parseCasino, secsToReset, trainsFor, parseWar, parseCalendar, nextNetWorth, topBounty, parseHeld, parseReady, parsePrices, dips, portfolioValue } from './more.ts';
 
 test('events: newest first, markup stripped, attacks recognized', () => {
   const ev = parseEvents({ events: { a: { timestamp: 100, event: '<a href="x">Bob</a> attacked you and lost' }, b: { timestamp: 200, event: 'You received &amp; sent a trade' } } });
@@ -65,6 +65,14 @@ test('stocks: holdings, portfolio value and dips need enough history', () => {
   const hist = { 3: Array.from({ length: 12 }, (_, i) => [i, 100] as [number, number]), 7: [[1, 10] as [number, number]] };
   assert.deepEqual(dips(hist, prices, held).map(d => d.acr), ['XX']);   // 90 is 10% under the 100 average
   assert.deepEqual(dips({ 3: hist[3].slice(0, 5) }, prices, held), []);  // not enough history yet
+});
+
+test('stocks: a benefit is ready when Torn says so, and only some are collected by hand', () => {
+  const b = (stock_id: number, ready?: number) => ({ stock_id, total_shares: 1, ...(ready === undefined ? {} : { benefit: { ready } }) });
+  assert.deepEqual(parseReady({ stocks: { 1: b(3, 1), 2: b(7, 0), 3: b(9) } }), ['3']);
+  assert.deepEqual(parseReady({ error: { code: 7 } }), []);
+  const p = parsePrices({ stocks: { 3: { stock_id: 3, current_price: 1, benefit: { type: 'active', description: '100 energy' } }, 7: { stock_id: 7, current_price: 1, benefit: { type: 'passive', description: 'an Advanced firewall' } } } });
+  assert.deepEqual([p[3].pays, p[7].pays], ['100 energy', '']);
 });
 
 test('calendar: what is on now first, otherwise the next event', () => {

@@ -29,6 +29,8 @@ globalThis.fetch = async (input, init) => {
   }
   if (u.includes('ffscouter')) return reply({ targets: Array.from({ length: 30 }, (_, i) => ({ player_id: calls.length * 1000 + i, name: 'n', level: 5, last_action: clock - 9000, fair_fight: 2 })) });
   if (u.includes('yata')) return reply({ stocks: {} });
+  if (u.includes('torn/?selections=stocks')) return reply({ stocks: { 3: { stock_id: 3, acronym: 'MCS', current_price: 800, benefit: { type: 'active', requirement: 1, description: '100 energy' } }, 4: { stock_id: 4, acronym: 'SYS', current_price: 600, benefit: { type: 'passive', requirement: 1, description: 'an Advanced firewall' } } } });
+  if (u.includes('user/?selections=stocks')) return reply({ stocks: { 3: { stock_id: 3, total_shares: 1, benefit: { ready: torn.ready } }, 4: { stock_id: 4, total_shares: 1, benefit: { ready: 1 } } } });
   if (u.includes('organizedcrime')) return torn.ocError ? reply({ error: { code: torn.ocError, error: 'no' } }) : reply({ organizedCrime: null });
   if (/user\/\d+\?/.test(u)) return reply({ name: 't', level: 5, ...okay });
   if (u.includes('selections=basic')) {
@@ -171,4 +173,13 @@ test('a phone gets alerts only for the account that signed in on it last', async
   await phone(me, 'e');
   assert.equal(db.prepare('SELECT has_device h FROM users').get().h, 1);
   assert.equal(db.prepare('SELECT count(*) n FROM devices').get().n, 2);
+});
+
+test('a stock benefit is told once per payout, and passive ones never', async () => {
+  const who = await signUp(); await phone(who);
+  const uid = db.prepare('SELECT uid FROM users').get().uid;
+  const told = async ready => { torn.ready = ready; clock += 700; await tick(uid); return pushed.filter(p => p === 'MCS benefit is ready to collect: 100 energy' || p.includes('SYS')).length; };
+  assert.deepEqual([await told(0), await told(1), await told(1), await told(0)], [0, 1, 0, 0]);
+  clock += 86400;
+  assert.equal(await told(1), 1);
 });

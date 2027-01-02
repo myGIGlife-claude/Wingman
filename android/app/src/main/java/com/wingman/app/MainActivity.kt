@@ -57,6 +57,7 @@ class MainActivity : Activity() {
         AlertDef("new_event", "Other new events", "Trades, messages and other new events", "Events and daily", false),
         AlertDef("education_done", "Education finished", "Your course is complete", "Events and daily", false),
         AlertDef("refill_unused", "Free refill still unused", "3 hours before the daily reset, if one is left", "Events and daily", false),
+        AlertDef("benefit_ready", "Stock benefit ready", "A benefit of a stock you hold can be collected", "Money", true),
         AlertDef("stock_dip", "Stock dipping", "A stock you hold is well under its recent average", "Money", false),
     )
     private val alertState = mutableMapOf<String, Boolean>().also { m -> alertDefs.forEach { m[it.key] = it.on } }
