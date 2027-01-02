@@ -175,7 +175,7 @@ In Torn PDA, add `userscript/wingman.user.js` as a user script. It pre-fills the
 
 `userscript/wingman-race.user.js` (Wingman Race Presets) saves the custom race form and fills it in again with one tap. You start the race yourself.
 
-`userscript/wingman-merits.user.js` (Wingman Merits) lists the honors and medals you are closest to on your awards page, with how much is left for each.
+`userscript/wingman-merits.user.js` (Wingman Merits) lists the honors and medals you are closest to on your awards page, with how much is left for each. Tap the title to fold it; it stays that way.
 
 `userscript/wingman-jail.user.js` (Wingman Jail) shows how hard each player in jail is to bust and can put the easiest first. The number is level x (hours left + 3), a formula from players; Torn doesn't show the real odds. You press Bust yourself.
 
