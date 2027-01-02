@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Merits
 // @namespace    wingman.torn
-// @version      1.0.0
+// @version      1.1.0
 // @description  Torn PDA: lists the honors and medals you are closest to, with how much is left, on top of your awards page.
 // @match        https://www.torn.com/page.php?sid=awards*
 // @grant        none
@@ -79,8 +79,12 @@
   const note = el('p'), list = el('ul'), more = el('button', { type: 'button', textContent: 'Show more', onclick: () => { shown += 20; draw(); } });
   note.setAttribute('role', 'status');
   const tabs = [['', 'All'], ['honors', 'Honors'], ['medals', 'Medals']].map(([k, t]) => { const b = el('button', { type: 'button', textContent: t, onclick: () => { kind = k; shown = 10; draw(); } }); b.dataset.k = k; return b; });
-  const box = el('section', { className: 'wmmr' }, el('header', {}, el('b', { textContent: 'Closest awards' }), ...tabs, el('button', { type: 'button', textContent: 'Refresh', onclick: refresh })), note, list, more);
+  let open = load('open', true);
+  const fold = el('button', { type: 'button', className: 'wmmr-fold', textContent: 'Closest awards', onclick: () => { open = !open; save('open', open); showFold(); } });
+  const showFold = () => { fold.setAttribute('aria-expanded', open); box.classList.toggle('wmmr-closed', !open); };
+  const box = el('section', { className: 'wmmr' }, el('header', {}, fold, ...tabs, el('button', { type: 'button', textContent: 'Refresh', onclick: refresh })), note, list, more);
   box.setAttribute('aria-label', 'Closest awards');
+  showFold();
 
   function draw() {
     const all = data ? closest(data.list, kind) : [];
@@ -98,7 +102,9 @@
 .wmmr{box-sizing:border-box;margin:0 0 10px;padding:12px 14px;font:15px/1.4 Arial,sans-serif;text-align:left;color:#ede7d3;background:#17160f}
 .wmmr *{box-sizing:border-box}
 .wmmr header{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.wmmr header>b{flex:1;font-size:16px;color:#ffb627}
+.wmmr .wmmr-fold{flex:1;padding:0;font-size:16px;text-align:left;box-shadow:none}
+.wmmr-fold::before{content:'\\25BE';display:inline-block;width:20px}
+.wmmr-fold[aria-expanded=false]::before{content:'\\25B8'}
 .wmmr button{min-height:44px;padding:0 14px;font:bold 15px Arial,sans-serif;color:#ffb627;background:none;border:0;border-radius:4px;box-shadow:inset 0 0 0 1px #ffb627;cursor:pointer}
 .wmmr button[aria-pressed=true]{color:#17160f;background:#ffb627}
 .wmmr button:focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -108,7 +114,9 @@
 .wmmr li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:9px 0;border-top:1px solid #2d2b22}
 .wmmr li small{grid-column:1/-1;font-size:14px;color:#b5ae98}
 .wmmr li i{grid-column:1/-1;height:6px;border-radius:3px;background:linear-gradient(#b5e35c,#b5e35c) 0/var(--w) 100% no-repeat #302d24}
-@media (max-width:600px){.wmmr header>b{flex:0 0 100%}}
+@media (max-width:600px){.wmmr .wmmr-fold{flex:0 0 100%}}
+.wmmr.wmmr-closed{padding:0 14px}
+.wmmr-closed>:not(header),.wmmr-closed .wmmr-fold~button{display:none}
 .wmmr>button{width:100%;margin-top:8px}
 .wmmr>button[hidden]{display:none}` }));
 
