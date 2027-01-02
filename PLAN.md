@@ -1,10 +1,10 @@
-Last updated: 2027-01-02 18:00 UTC
+Last updated: 2027-01-02 18:38 UTC
 
 ## Goal
 Wingman (Torn OC run helper): Cloudflare Worker (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
 
 ## Current task
-v1.48 (code 77), in review (Jonathan OK 2027-01-02, server deploy included): alert when a stock benefit is ready (on by default), profile plates flat on the closed phone, updates without a checksum refused, refresh only with internet, unused code removed from the release build (test the RELEASE build on an emulator, GitHub's walk-through uses debug).
+v1.48 (code 77), published 2027-01-02, PR 25, server d9edf265 (rollback 4e9722c9) (Jonathan OK 2027-01-02, server deploy included): alert when a stock benefit is ready (on by default), profile plates flat on the closed phone, updates without a checksum refused, refresh only with internet, unused code removed from the release build (test the RELEASE build on an emulator, GitHub's walk-through uses debug).
 His real screenshots confirm Jail, Awards, gym marks and flat Forgery.
 Tonight (2027-01-02, hotel): Jonathan connects his Razr Fold over Tailscale + wireless debugging; first closed, then open. Ask first about Torn's rule on automated page opening; only open pages, never press an action button (buy, attack, bust, train, commit, send, equip).
 
