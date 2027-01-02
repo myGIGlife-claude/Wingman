@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Health & Gym
 // @namespace    ocrp.torn
-// @version      1.3.1
+// @version      1.4.0
 // @description  Torn PDA: addiction, rehab cost, cooldowns and a hospital med plan on your items page, an education warning, and how much you can train each stat before you lose a specialist gym. Never uses items or trains for you.
 // @match        https://www.torn.com/item.php*
 // @match        https://www.torn.com/gym.php*
@@ -89,6 +89,14 @@
 
   const xanaxLeft = (pct, risk, cut) => Math.max(0, Math.floor((pointsAt(risk) - pointsAt(pct)) / (35 * (1 - cut / 100))));
 
+  // Your own overdose rate. Every dose is a new roll in Torn, so this is the chance, never a forecast of the next one.
+  function odds(taken, ods) {
+    if (!(taken > 0)) return null;
+    if (!ods) return { value: 'None so far', text: `No overdose in ${taken.toLocaleString('en-US')} drugs.` };
+    const each = ods / taken;
+    return { value: `About 1 in ${Math.round(1 / each).toLocaleString('en-US')}`, text: `From your record: ${ods} overdose${ods === 1 ? '' : 's'} in ${taken.toLocaleString('en-US')} drugs. Chance of one in your next 10: ${Math.round((1 - (1 - each) ** 10) * 100)}%.${ods < 5 ? ' Few overdoses yet, so this is rough.' : ''}` };
+  }
+
   // Stat loss from the addiction icon. 0 when the icons were read and there is none, null when unknown.
   function lossFrom(icons) {
     if (!Array.isArray(icons)) return null;
@@ -151,7 +159,7 @@
     .map(p => ({ name: p.name, lasts: p.duration_label, most: p.max_multiplier, pays: p.standard_payout_xanax, paysMore: p.overdose_payout_xanax, cost: p.payment.xanax_quantity, to: p.payment.recipient_name, toId: p.payment.recipient_player_id, message: p.payment.message }));
 
   if (typeof document === 'undefined') {
-    module.exports = { short, gymPlan, gymWords, pointsAt, lossAt, rehabPlan, nextDecay, waitUntil, xanaxLeft, lossFrom, perksFrom, medPlan, medWords, span, odPlans };
+    module.exports = { short, gymPlan, gymWords, pointsAt, lossAt, rehabPlan, nextDecay, waitUntil, xanaxLeft, lossFrom, perksFrom, medPlan, medWords, span, odPlans, odds };
     return;
   }
   if (window.wingmanHealth) return;
@@ -293,7 +301,7 @@
         at, loss: lossFrom(d.icons), perks: perksFrom(d.perks),
         until: status.state === 'Hospital' ? status.until : 0,
         cools: Object.fromEntries(Object.entries(d.cooldowns).map(([k, s]) => [k, s > 0 ? at + s : 0])),
-        xanax: drugs.xanax, overdoses: drugs.overdoses, rehabs: drugs.rehabilitations.amount,
+        xanax: drugs.xanax, taken: drugs.total, overdoses: drugs.overdoses, rehabs: drugs.rehabilitations.amount,
         week: data && data.week, company: data && data.company,
       };
       if (!next.week || at - next.week.at > 6 * 3600) {
@@ -344,6 +352,11 @@
     return rows;
   }
 
+  function overdoseRow() {
+    const o = odds(data.taken, data.overdoses);
+    return o ? [row('Overdose chance per drug', o.value, `${o.text} Every dose is a new roll, so nobody can see the next one coming.`)] : [];
+  }
+
   let healthDrawn = '';
   function drawHealth() {
     if (place === 'education') { drawEducation(); return; }
@@ -380,7 +393,7 @@
     list.replaceChildren(...medRows(t), ...addictionRows(t),
       data.company && data.company.loss != null ? row('Company', data.company.loss ? `−${data.company.loss} effectiveness` : 'No loss', 'From addiction, as of the last company update', data.company.loss > 10 ? 'no' : data.company.loss ? 'fair' : 'easy') : '',
       cool('Drug cooldown', 'drug'), cool('Booster cooldown', 'booster'), cool('Medical cooldown', 'medical'),
-      row('Xanax', `${data.xanax - data.week.had} in 7 days`, `${data.xanax.toLocaleString()} in all, ${data.overdoses} overdoses, ${data.rehabs} rehabs`));
+      row('Xanax', `${data.xanax - data.week.had} in 7 days`, `${data.xanax.toLocaleString()} in all, ${data.overdoses} overdoses, ${data.rehabs} rehabs`), ...overdoseRow());
   }
 
   function drawEducation() {
