@@ -1,10 +1,10 @@
-Last updated: 2027-01-02 03:28 UTC
+Last updated: 2027-01-02 03:53 UTC
 
 ## Goal
 Wingman (Torn OC run helper): Cloudflare Worker (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
 
 ## Current task
-v1.45 (code 74), in review (Jonathan 2027-01-02: "yes to all"): new scripts Wingman Merits, Jail, Stocks and OC Roles, arson help in Crimes, own overdose rate in Health (the next overdose can't be predicted, every dose is a new roll). Checked on stand-in pages only. Next: ask for screenshots of jail, arson and the faction crimes tab, plus item market add listing and custom race (1.44).
+v1.45 (code 74), published 2027-01-02, PR 22 (Jonathan 2027-01-02: "yes to all"): new scripts Wingman Merits, Jail, Stocks and OC Roles, arson help in Crimes, own overdose rate in Health (the next overdose can't be predicted, every dose is a new roll). Checked on stand-in pages only. Next: ask for screenshots of jail, arson and the faction crimes tab, plus item market add listing and custom race (1.44).
 
 v1.44 (code 73), published 2027-01-02, PR 21 (Jonathan 2027-01-02: bigger batches, targets first): targets screen (ready + in hospital, attack and profile links, filters in settings), alerts inbox (last 50, on the phone), Wingman Item Lock and Wingman Race Presets scripts, the day next to far-off times. The hospital list needs a Worker deploy (Jonathan's OK); without it that tab stays hidden. To confirm on the real pages: item market add listing, custom race form. Left of script group 5: OC role minimums.
 
