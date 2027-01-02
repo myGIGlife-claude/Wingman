@@ -4,7 +4,9 @@ Last updated: 2027-01-02 03:53 UTC
 Wingman (Torn OC run helper): Cloudflare Worker (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
 
 ## Current task
-v1.46 (code 75), in review: Closest awards folds with a tap on its title and stays that way (Jonathan asked 2027-01-02).
+v1.47 (code 76), in review: every panel folds with a tap on its title and stays that way (Jonathan 2027-01-02: past and future additions). City list and the bazaar shop panel now remember it too.
+
+v1.46 (code 75), PR 23: Closest awards folds with a tap on its title and stays that way (Jonathan asked 2027-01-02).
 
 v1.45 (code 74), published 2027-01-02, PR 22 (Jonathan 2027-01-02: "yes to all"): new scripts Wingman Merits, Jail, Stocks and OC Roles, arson help in Crimes, own overdose rate in Health (the next overdose can't be predicted, every dose is a new roll). Checked on stand-in pages only. Next: ask for screenshots of jail, arson and the faction crimes tab, plus item market add listing and custom race (1.44).
 

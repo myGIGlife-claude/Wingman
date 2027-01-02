@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Health & Gym
 // @namespace    ocrp.torn
-// @version      1.4.0
+// @version      1.5.0
 // @description  Torn PDA: addiction, rehab cost, cooldowns and a hospital med plan on your items page, an education warning, and how much you can train each stat before you lose a specialist gym. Never uses items or trains for you.
 // @match        https://www.torn.com/item.php*
 // @match        https://www.torn.com/gym.php*
@@ -203,6 +203,26 @@
     box.setAttribute('aria-label', name);
     return box;
   }
+  // Every panel folds: tap its title and only that line stays. The choice is kept. Same code in each script, since each one installs alone.
+  function foldable(box, name, key) {
+    if (!document.getElementById('wm-fold-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'wm-fold-css', textContent: `
+.wm-fold{flex:1!important;width:100%;min-width:max-content;min-height:44px!important;margin:0!important;padding:0!important;font:bold 16px/1.3 Arial,sans-serif!important;justify-content:flex-start!important;text-align:left!important;color:#ffb627!important;background:none!important;border:0!important;box-shadow:none!important;cursor:pointer}
+.wm-fold::before{content:'\\25BE';display:inline-block;width:20px}
+.wm-shut .wm-fold::before{content:'\\25B8'}
+.wm-shut{padding-top:0!important;padding-bottom:0!important}
+.wm-shut>:not(.wm-fold,:has(>.wm-fold)),.wm-shut>*>.wm-fold~*{display:none!important}` }));
+    const title = Object.assign(document.createElement('button'), { type: 'button', className: 'wm-fold', textContent: name });
+    const show = shut => { box.classList.toggle('wm-shut', shut); title.setAttribute('aria-expanded', String(!shut)); };
+    title.onclick = () => {
+      const shut = !box.classList.contains('wm-shut');
+      try { localStorage.setItem(`wmfold:${key}`, shut ? '1' : ''); } catch { /* private mode: folds for now only */ }
+      show(shut);
+    };
+    let shut = false;
+    try { shut = localStorage.getItem(`wmfold:${key}`) === '1'; } catch { /* starts open */ }
+    show(shut);
+    return title;
+  }
   const row = (name, value, note, level) => {
     const e = el('li', {}, el('span', { textContent: name }), el('b', {}, value), note ? el('small', { textContent: note }) : '');
     if (level) e.dataset.level = level;
@@ -241,7 +261,7 @@
     const spot = document.querySelector('#gymroot') || document.querySelector('.content-wrapper');
     if (!spot) return;
     if (!gymBox.firstChild) {
-      gymBox.append(el('header', {}, el('b', { textContent: 'Wingman gym ratios' })),
+      gymBox.append(el('header', {}, foldable(gymBox, 'Wingman gym ratios', 'gym')),
         el('div', { className: 'wmhg-form wmhg-wide' },
           choice('Two-stat gym', cfg.pair, [['', 'None'], ...Object.entries(PAIRS).map(([k, [name, s]]) => [k, `${name} (${s.map(x => SHORT[x]).join(' + ')})`])], v => { set({ pair: v }); later(); }),
           choice('One-stat gym', cfg.solo, [['', 'None'], ...Object.entries(SOLOS).map(([k, [name, s]]) => [k, `${name} (${SHORT[s]})`])], v => { set({ solo: v }); later(); })),

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Bazaar
 // @namespace    ocrp.torn
-// @version      1.10.0
+// @version      1.11.0
 // @description  Torn PDA: adds Fill and All buttons to each item on "Add items to your bazaar". Finds the lowest price in bazaars, on the item market or the item value (you choose), skips a single cheap listing far below the rest, undercuts by your $ or %, and fills in all but the number you keep, or all of them. Tells you when a city shop pays more, with links to the shop and to the cheap listing. Shop deals lists everything selling in bazaars for less than a city shop pays. Sell to shops lists your own items that a city shop pays more for, and every shop page shows what to sell there. Update prices on "Manage your Bazaar" reprices what you already have listed. You check it and tap Torn's own button.
 // @match        https://www.torn.com/bazaar.php*
 // @match        https://www.torn.com/shops.php*
@@ -23,6 +23,7 @@
   const STORE = 'wmbz:cfg';
   const SPOT = 'wmbz:spot';
   const WENT = 'wmbz:went'; // item id -> when you sold it to a shop, in seconds
+  const SHUT = 'wmbz:shut'; // the shop panel is folded
   const SALES = 'wmbz:sales'; // the last Sell to shops list, for the shop pages
   const REOPEN = 'wmbz:reopen'; // when you left that list for a shop, in seconds
   const DEFAULTS = { undercut: 1, unit: '$', keep: 1 };
@@ -503,8 +504,11 @@
     head.addEventListener('click', () => {
       if (!saved) return find();
       list.hidden = !list.hidden;
+      store(SHUT, list.hidden);
       head.setAttribute('aria-expanded', String(!list.hidden));
     });
+    list.hidden = load(SHUT) === true;
+    head.setAttribute('aria-expanded', String(!list.hidden));
     const sold = ids => { store(WENT, { ...loadWent(), ...Object.fromEntries(ids.map(id => [id, now()])) }); draw(); };
 
     function draw() {

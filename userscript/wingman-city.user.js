@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman City Items
 // @namespace    wingman.torn
-// @version      1.1.1
+// @version      1.2.0
 // @description  Torn PDA: highlights the items lying on your city map, with how many there are, what they are worth together, and a list. Never picks anything up for you.
 // @match        https://www.torn.com/city.php*
 // @grant        none
@@ -150,9 +150,10 @@
   const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   const money = n => `$${Math.round(n).toLocaleString('en-US')}`;
   let open = false, drawn = '';
+  try { open = localStorage.getItem('wmci:open') === '1'; } catch { /* starts closed */ }
   const count = el('b'), total = el('b'), note = el('p'), list = el('ul', { id: 'wmci-list', hidden: true });
   note.setAttribute('role', 'status');
-  const toggle = el('button', { type: 'button', onclick: () => { open = !open; drawn = ''; draw(); } });
+  const toggle = el('button', { type: 'button', onclick: () => { open = !open; try { localStorage.setItem('wmci:open', open ? '1' : ''); } catch { /* not kept */ } drawn = ''; draw(); } });
   toggle.setAttribute('aria-controls', 'wmci-list');
   const box = el('section', { className: 'wmci' }, el('header', {}, el('div', {}, el('span', { textContent: 'Items found' }), count), el('div', {}, el('span', { textContent: 'Total value' }), total), toggle), note, list);
   box.setAttribute('aria-label', 'Items on your city map');

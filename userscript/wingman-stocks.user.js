@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Stocks
 // @namespace    wingman.torn
-// @version      1.0.0
+// @version      1.1.0
 // @description  Torn PDA: shows which stock benefits are ready to collect, when the next ones come, and which benefit pays itself back soonest. Never buys or sells.
 // @match        https://www.torn.com/page.php?sid=stocks*
 // @grant        none
@@ -78,6 +78,26 @@
   /* ---- page ---- */
 
   const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  // Every panel folds: tap its title and only that line stays. The choice is kept. Same code in each script, since each one installs alone.
+  function foldable(box, name, key) {
+    if (!document.getElementById('wm-fold-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'wm-fold-css', textContent: `
+.wm-fold{flex:1!important;width:100%;min-width:max-content;min-height:44px!important;margin:0!important;padding:0!important;font:bold 16px/1.3 Arial,sans-serif!important;justify-content:flex-start!important;text-align:left!important;color:#ffb627!important;background:none!important;border:0!important;box-shadow:none!important;cursor:pointer}
+.wm-fold::before{content:'\\25BE';display:inline-block;width:20px}
+.wm-shut .wm-fold::before{content:'\\25B8'}
+.wm-shut{padding-top:0!important;padding-bottom:0!important}
+.wm-shut>:not(.wm-fold,:has(>.wm-fold)),.wm-shut>*>.wm-fold~*{display:none!important}` }));
+    const title = Object.assign(document.createElement('button'), { type: 'button', className: 'wm-fold', textContent: name });
+    const show = shut => { box.classList.toggle('wm-shut', shut); title.setAttribute('aria-expanded', String(!shut)); };
+    title.onclick = () => {
+      const shut = !box.classList.contains('wm-shut');
+      try { localStorage.setItem(`wmfold:${key}`, shut ? '1' : ''); } catch { /* private mode: folds for now only */ }
+      show(shut);
+    };
+    let shut = false;
+    try { shut = localStorage.getItem(`wmfold:${key}`) === '1'; } catch { /* starts open */ }
+    show(shut);
+    return title;
+  }
   const money = n => (n >= 1e9 ? `$${(n / 1e9).toFixed(2)}b` : n >= 1e6 ? `$${(n / 1e6).toFixed(1)}m` : `$${Math.round(n).toLocaleString('en-US')}`);
   const long = d => (d >= 730 ? `${(d / 365).toFixed(1)} years` : d >= 60 ? `${Math.round(d / 30.4)} months` : `${d} days`);
   const note = el('p', { textContent: 'Loading…' }), list = el('ul'), limit = el('input', { inputMode: 'numeric', value: load('limit', ''), placeholder: 'Any amount' });
@@ -86,7 +106,8 @@
   const tabs = [['mine', 'Your benefits'], ['best', 'Best to buy']].map(([k, t]) => { const b = el('button', { type: 'button', textContent: t, onclick: () => { tab = k; draw(); } }); b.dataset.k = k; return b; });
   const ask = el('label', {}, 'I can spend, in millions', limit);
   limit.addEventListener('input', () => { save('limit', limit.value); draw(); });
-  const box = el('section', { className: 'wmst' }, el('header', {}, el('b', { textContent: 'Stock benefits' }), ...tabs), ask, note, list);
+  const box = el('section', { className: 'wmst' });
+  box.append(el('header', {}, foldable(box, 'Stock benefits', 'stocks'), ...tabs), ask, note, list);
   box.setAttribute('aria-label', 'Stock benefits');
 
   function draw() {
@@ -106,6 +127,7 @@
   }
 
   document.head.append(el('style', { textContent: `
+@media (max-width:600px){.wmst .wm-fold{flex:0 0 100%!important}}
 .wmst{box-sizing:border-box;margin:0 0 10px;padding:12px 14px;font:15px/1.4 Arial,sans-serif;text-align:left;color:#ede7d3;background:#17160f}
 .wmst *{box-sizing:border-box}
 .wmst header{display:flex;flex-wrap:wrap;align-items:center;gap:8px}

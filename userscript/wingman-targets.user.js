@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Targets
 // @namespace    ocrp.torn
-// @version      1.3.2
+// @version      1.4.0
 // @description  Torn PDA: fair fight numbers next to player names, a bounty finder with a watch list for people leaving hospital, and hospital countdowns, sorting and filters on the war page. Never attacks for you.
 // @match        https://www.torn.com/*
 // @grant        none
@@ -301,6 +301,26 @@
 
   /* ---- bounties ---- */
 
+  // Every panel folds: tap its title and only that line stays. The choice is kept. Same code in each script, since each one installs alone.
+  function foldable(box, name, key) {
+    if (!document.getElementById('wm-fold-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'wm-fold-css', textContent: `
+.wm-fold{flex:1!important;width:100%;min-width:max-content;min-height:44px!important;margin:0!important;padding:0!important;font:bold 16px/1.3 Arial,sans-serif!important;justify-content:flex-start!important;text-align:left!important;color:#ffb627!important;background:none!important;border:0!important;box-shadow:none!important;cursor:pointer}
+.wm-fold::before{content:'\\25BE';display:inline-block;width:20px}
+.wm-shut .wm-fold::before{content:'\\25B8'}
+.wm-shut{padding-top:0!important;padding-bottom:0!important}
+.wm-shut>:not(.wm-fold,:has(>.wm-fold)),.wm-shut>*>.wm-fold~*{display:none!important}` }));
+    const title = Object.assign(document.createElement('button'), { type: 'button', className: 'wm-fold', textContent: name });
+    const show = shut => { box.classList.toggle('wm-shut', shut); title.setAttribute('aria-expanded', String(!shut)); };
+    title.onclick = () => {
+      const shut = !box.classList.contains('wm-shut');
+      try { localStorage.setItem(`wmfold:${key}`, shut ? '1' : ''); } catch { /* private mode: folds for now only */ }
+      show(shut);
+    };
+    let shut = false;
+    try { shut = localStorage.getItem(`wmfold:${key}`) === '1'; } catch { /* starts open */ }
+    show(shut);
+    return title;
+  }
   const board = el('section', { className: 'wmtg wmtg-board' });
   board.setAttribute('aria-label', 'Wingman bounties');
   const results = el('ul');
@@ -388,7 +408,7 @@
     if (!board.firstChild) {
       const here = el('input', { type: 'checkbox', checked: cfg.here, onchange: () => { set({ here: here.checked }); findBounties(); } });
       board.append(
-        el('header', {}, el('b', { textContent: 'Wingman bounties' }), button('Refresh', findBounties), button('Settings', openSettings, { className: 'wmtg-quiet' })),
+        el('header', {}, foldable(board, 'Wingman bounties', 'bounties'), button('Refresh', findBounties), button('Settings', openSettings, { className: 'wmtg-quiet' })),
         el('div', { className: 'wmtg-form' },
           numberField('Lowest reward', money(cfg.minReward).slice(1), readMoney, n => set({ minReward: n })),
           numberField('Highest fair fight', cfg.maxFF, plain, n => set({ maxFF: n })),
@@ -434,7 +454,7 @@
   const bar = el('aside', { className: 'wmtg wmtg-watch' });
   bar.setAttribute('aria-label', 'Watched bounties');
   bar.setAttribute('aria-live', 'polite');
-  let barDrawn = '';
+  let barDrawn = '', barTitle;
   function drawWatch() {
     if (!watch.length) { bar.remove(); barDrawn = ''; return; }
     const spot = document.querySelector('.content-wrapper');
@@ -443,7 +463,10 @@
     const state = JSON.stringify(watch);
     if (state === barDrawn) return;
     barDrawn = state;
-    bar.replaceChildren(...watch.map(w => {
+    barTitle ||= foldable(bar, '', 'watch');
+    const ready = watch.filter(w => w.ready && !w.gone).length;
+    barTitle.textContent = `Watched bounties${ready ? `, ${ready} ready` : ''}`;
+    bar.replaceChildren(barTitle, ...watch.map(w => {
       const close = button('×', () => unwatch(w.id), { className: 'wmtg-quiet' });
       close.setAttribute('aria-label', `Stop watching ${w.name}`);
       return el('div', { className: w.ready && !w.gone ? 'wmtg-ready' : '' },
@@ -486,7 +509,7 @@
     loadMembers();
     if (!warBar.firstChild) {
       const away = el('input', { type: 'checkbox', checked: cfg.warAway, onchange: () => { set({ warAway: away.checked }); later(); } });
-      warBar.append(
+      warBar.append(foldable(warBar, 'War list', 'war'),
         field('Order', choice(cfg.warSort, [['torn', 'Torn\'s own'], ['ready', 'Ready first'], ['ff', 'Easiest first']], v => { set({ warSort: v }); later(); })),
         field('Fair fight up to', choice(String(cfg.warMaxFF), [['0', 'Any'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']], v => { set({ warMaxFF: Number(v) }); later(); })),
         el('label', { className: 'wmtg-check' }, away, el('span', { textContent: 'Hide travelers' })),
@@ -545,6 +568,7 @@
   }
 
   document.head.append(el('style', { textContent: `
+@media (max-width:600px){.wmtg-board .wm-fold{flex:0 0 100%!important}}
 .wmtg{font:14px/1.4 Arial,sans-serif;color:#ede7d3;background:#17160f;box-sizing:border-box;text-align:left}
 .wmtg *{box-sizing:border-box}
 .wmtg a{color:#ede7d3;text-decoration:underline}
@@ -566,8 +590,7 @@
 [class*="appHeaderWrapper___"]+.wmtg-line{margin:0 0 6px;padding:2px 10px}
 [class*="appHeaderWrapper___"]+.wmtg-line button{min-height:30px!important;padding-top:2px!important;padding-bottom:2px!important}
 .wmtg-board{margin:0 0 10px;padding:10px 12px;border-left:4px solid #ffb627;border-radius:4px}
-.wmtg-board header{display:flex;align-items:center;gap:8px}
-.wmtg-board header b{flex:1;font-size:16px;color:#ffb627}
+.wmtg-board header{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .wmtg-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0;align-items:end}
 .wmtg-board ul{margin:0;padding:0;list-style:none}
 .wmtg-board li{padding:10px 0;border-top:1px solid #2d2b22}
@@ -578,9 +601,11 @@
 .wmtg-war{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:8px 0;padding:8px 10px;border-left:4px solid #ffb627;border-radius:4px}
 .wmtg-war>label:not(.wmtg-check){flex:1 1 120px}
 .wmtg-war p{flex-basis:100%;margin:0}
+.wmtg-war>.wm-fold{flex:0 0 100%!important}
 .wmtg-watch{clear:both;margin:8px 0;border:1px solid #6d6750;border-left:4px solid #ffb627;border-radius:4px;overflow:hidden}
 .wmtg-watch>div{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 10px}
-.wmtg-watch>div+div{border-top:1px solid #2d2b22}
+.wmtg-watch>.wm-fold{padding-left:10px!important}
+.wmtg-watch>div{border-top:1px solid #2d2b22}
 .wmtg-watch>div>span{flex:1;min-width:0}
 .wmtg-watch .wmtg-ready{background:#1f3a17}
 .wmtg-dialog{width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 48px);overflow:auto;padding:16px;border:1px solid #6d6750;border-radius:8px}

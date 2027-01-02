@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Race Presets
 // @namespace    wingman.torn
-// @version      1.0.0
+// @version      1.1.0
 // @description  Torn PDA: saves the custom race form under a name and fills it in again with one tap. You start the race yourself.
 // @match        https://www.torn.com/page.php?sid=racing*
 // @match        https://www.torn.com/loader.php?sid=racing*
@@ -77,9 +77,30 @@
   }
 
   const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  // Every panel folds: tap its title and only that line stays. The choice is kept. Same code in each script, since each one installs alone.
+  function foldable(box, name, key) {
+    if (!document.getElementById('wm-fold-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'wm-fold-css', textContent: `
+.wm-fold{flex:1!important;width:100%;min-width:max-content;min-height:44px!important;margin:0!important;padding:0!important;font:bold 16px/1.3 Arial,sans-serif!important;justify-content:flex-start!important;text-align:left!important;color:#ffb627!important;background:none!important;border:0!important;box-shadow:none!important;cursor:pointer}
+.wm-fold::before{content:'\\25BE';display:inline-block;width:20px}
+.wm-shut .wm-fold::before{content:'\\25B8'}
+.wm-shut{padding-top:0!important;padding-bottom:0!important}
+.wm-shut>:not(.wm-fold,:has(>.wm-fold)),.wm-shut>*>.wm-fold~*{display:none!important}` }));
+    const title = Object.assign(document.createElement('button'), { type: 'button', className: 'wm-fold', textContent: name });
+    const show = shut => { box.classList.toggle('wm-shut', shut); title.setAttribute('aria-expanded', String(!shut)); };
+    title.onclick = () => {
+      const shut = !box.classList.contains('wm-shut');
+      try { localStorage.setItem(`wmfold:${key}`, shut ? '1' : ''); } catch { /* private mode: folds for now only */ }
+      show(shut);
+    };
+    let shut = false;
+    try { shut = localStorage.getItem(`wmfold:${key}`) === '1'; } catch { /* starts open */ }
+    show(shut);
+    return title;
+  }
   const row = el('div', { className: 'wmrp-row' }), note = el('p');
   note.setAttribute('role', 'status');
-  const box = el('section', { className: 'wmrp' }, el('b', { textContent: 'Race presets' }), row, note);
+  const box = el('section', { className: 'wmrp' });
+  box.append(foldable(box, 'Race presets', 'race'), row, note);
   const formNow = () => document.querySelector(FORM);
   const button = (text, cls, onclick) => el('button', { type: 'button', className: cls, textContent: text, onclick });
   let editing = false;
@@ -106,7 +127,6 @@
 
   document.head.append(el('style', { textContent: `
 .wmrp{box-sizing:border-box;margin:10px 0;padding:12px 14px;font:15px/1.4 Arial,sans-serif;text-align:left;color:#ede7d3;background:#17160f}
-.wmrp b{font-size:16px}
 .wmrp-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .wmrp button{min-height:44px;max-width:100%;padding:0 16px;font:bold 15px Arial,sans-serif;color:#17160f;background:#ffb627;border:0;border-radius:4px;cursor:pointer;overflow-wrap:anywhere}
 .wmrp button:focus-visible{outline:2px solid #fff;outline-offset:2px}
