@@ -15,7 +15,7 @@ jobs:
         working-directory: backend
       - run: npm ci && npx tsc --noEmit && node build.mjs && npm test
         working-directory: worker
-      - run: node --test userscript/wingman.test.mjs userscript/wingman-bazaar.test.mjs userscript/wingman-auction.test.mjs userscript/wingman-christmas.test.mjs userscript/wingman-crimes.test.mjs userscript/wingman-targets.test.mjs userscript/wingman-health.test.mjs userscript/wingman-company.test.mjs userscript/wingman-city.test.mjs userscript/wingman-lock.test.mjs userscript/wingman-race.test.mjs
+      - run: node --test userscript/wingman.test.mjs userscript/wingman-bazaar.test.mjs userscript/wingman-auction.test.mjs userscript/wingman-christmas.test.mjs userscript/wingman-crimes.test.mjs userscript/wingman-targets.test.mjs userscript/wingman-health.test.mjs userscript/wingman-company.test.mjs userscript/wingman-city.test.mjs userscript/wingman-lock.test.mjs userscript/wingman-race.test.mjs userscript/wingman-merits.test.mjs userscript/wingman-jail.test.mjs userscript/wingman-stocks.test.mjs userscript/wingman-oc.test.mjs
   apk:
     runs-on: ubuntu-latest
     steps:

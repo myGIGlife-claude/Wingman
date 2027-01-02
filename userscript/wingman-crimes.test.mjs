@@ -69,3 +69,10 @@ test('profit sheets', () => {
 test('never acts for the player and never uses the API key', () => {
   assert.doesNotMatch(source, /\.click\(|\.submit\(|dispatchEvent|PDA-APIKEY/);
 });
+
+test('arson: a job gets its own advice, what it asks for and the time you have', () => {
+  const { arsonTip } = mod.exports;
+  assert.equal(arsonTip('Dental Surgery', 'A Bitter Taste', []).startsWith('Plenty of Gasoline. Skill 5 or more.'), true);
+  assert.equal(arsonTip('Bazaar', 'Some job', ['Insurance claim required', 'Vendetta']), 'Keep suspicion low: Kerosene, Oxygen or Saltpetre. Firefighters after 1 minute.');
+  assert.equal(arsonTip('Moon', 'Some job', []), '');
+});

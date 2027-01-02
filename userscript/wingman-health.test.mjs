@@ -96,3 +96,10 @@ test('insurance: only complete plans for the chosen drug are shown', () => {
   for (const bad of [plan(206, {}, { recipient_player_id: null }), plan(206, {}, { xanax_quantity: 0 }), plan(206, {}, { message: '' }), plan(206, { payment: null }), null]) assert.deepEqual(odPlans({ plans: [bad] }, 206), []);
   assert.deepEqual(odPlans({ error: 'x' }, 206), []);
 });
+
+test('overdose chance comes from your own record', () => {
+  const { odds } = mod.exports;
+  assert.equal(odds(0, 0), null); assert.equal(odds(40, 0).value, 'None so far');
+  const o = odds(1000, 10); assert.equal(o.value, 'About 1 in 100'); assert.match(o.text, /next 10: 10%\.$/);
+  assert.match(odds(100, 1).text, /^From your record: 1 overdose in 100 drugs.*rough\.$/);
+});

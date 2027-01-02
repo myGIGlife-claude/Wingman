@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Wingman Crimes
 // @namespace    ocrp.torn
-// @version      1.0.0
-// @description  Torn PDA helper for the crimes page: shows which pickpocket targets fit your skill, suggests the next letter when cracking, and shows the profit per nerve.
+// @version      1.1.0
+// @description  Torn PDA helper for the crimes page: shows which pickpocket targets fit your skill, suggests the next letter when cracking, helps with arson jobs, and shows the profit per nerve.
 // @match        https://www.torn.com/page.php?sid=crimes*
 // @match        https://www.torn.com/loader.php?sid=crimes*
 // @grant        none
@@ -15,6 +15,7 @@
  * It never clicks, types or commits a crime for you, sends no requests to torn.com and doesn't use your API key.
  *
  * Downloads two public files: common passwords (Pwdb-Public by Ata Hakçıl, MIT) and Emforus' profit per nerve sheet.
+ * Arson facts (time until firefighters, skill for one-time jobs, what materials do) come from Torn Arson Helper by PedroXimenez (MIT).
  * Pickpocket skill levels, builds and activities to avoid come from Emforus' crime guide on the Torn forums.
  */
 
@@ -146,8 +147,44 @@
 
   const money = n => `${n < 0 ? '-' : ''}$${Math.abs(n) >= 1000 ? `${(Math.abs(n) / 1000).toFixed(1)}k` : Math.abs(n)}`;
 
+  // Arson. Place -> [seconds until the firefighters come, how urgent 1-6]. One-time job -> [skill, what works].
+  const PLACES = { "bazaar": [60, 4], "beach hut": [120, 1], "firework store": [60, 0], "fishing hut": [480, 1], "forgery workshop": [480, 1], "hunting lodge": [480, 1], "lifeguard hut": [120, 2], "mobile home": [120, 2], "restroom": [120, 6], "self storage container": [240, 1], "shack": [240, 1], "tool shed": [120, 1], "yurt": [120, 1], "adult store": [60, 5], "apartment": [30, 5], "arcade": [60, 4], "barbershop": [60, 6], "bookies": [30, 5], "bordello": [120, 2], "bungalow": [120, 2], "cafe": [120, 2], "candle shop": [60, 3], "chiropractors office": [60, 6], "cleaning agency": [120, 2], "clock tower": [30, 5], "clothing store": [30, 5], "community center": [30, 5], "cottage": [240, 1], "cyber cafe": [30, 6], "dental surgery": [60, 0], "detective agency": [60, 5], "diner": [240, 1], "drugs lab": [120, 2], "flower shop": [60, 5], "funeral parlor": [120, 2], "game shop": [60, 6], "gas station": [60, 3], "hair salon": [60, 6], "hardware store": [120, 2], "homeless camp": [60, 4], "jewelry store": [60, 5], "lingerie store": [60, 5], "liquor store": [60, 4], "loanshark office": [60, 5], "mechanic shop": [120, 2], "music store": [60, 5], "pharmacy": [60, 5], "police safehouse": [60, 5], "printing store": [60, 3], "suburban home": [120, 2], "tattoo parlor": [60, 4], "toy shop": [60, 4], "travel agent": [30, 5], "art gallery": [60, 4], "bank": [30, 6], "barn": [0, 0], "bowling alley": [30, 5], "car showroom": [60, 4], "car wash": [120, 4], "cinema": [30, 5], "distillery": [240, 1], "farmhouse": [480, 1], "fire station": [60, 6], "furniture store": [120, 1], "grocery store": [60, 5], "gym": [30, 6], "laboratory": [480, 1], "lakehouse": [240, 1], "law firm": [60, 5], "library": [120, 1], "medical center": [60, 5], "motorcycle club": [240, 1], "newspaper office": [30, 5], "nightclub": [30, 5], "office block": [30, 5], "penthouse": [30, 5], "pest control hub": [60, 4], "police station": [30, 5], "private security": [60, 6], "pub": [60, 4], "recording studio": [240, 1], "restaurant": [30, 5], "strip club": [30, 5], "subway": [60, 5], "townhouse": [60, 5], "ad agency": [30, 5], "arms warehouse": [240, 1], "bus terminal": [30, 6], "chemical plant": [480, 1], "church": [120, 2], "college": [60, 5], "fertilizer plant": [480, 1], "hotel": [60, 4], "luxury villa": [240, 1], "manor house": [240, 1], "paper mill": [240, 1], "post office": [60, 4], "raceway": [60, 3], "ranch": [480, 1], "recycling facility": [240, 1], "slaughterhouse": [240, 1], "supermarket": [60, 4], "theater": [60, 3], "warehouse": [240, 1], "aircraft hangar": [480, 1], "casino": [30, 5], "castle": [480, 1], "cruise line": [30, 5], "data center": [480, 1], "electrical substation": [240, 4], "factory": [240, 1], "foundry": [240, 1], "hospital": [30, 5], "palace": [480, 1], "shopping mall": [30, 5], "sports arena": [30, 5], "tv studio": [60, 5], "waste facility": [480, 1] };
+  const JOBS = {
+    "cut to the chase": [1, "Easy: a few Gasoline."],
+    "hell fire": [5, "3 or 4 Gasoline."],
+    "improving the odds": [48, "Start with Diesel and Magnesium, stoke with Diesel."],
+    "cooking time": [50, "Start with Diesel and Magnesium, stoke with Diesel."],
+    "a bitter taste": [5, "Plenty of Gasoline."],
+    "the bolted horse": [10, "A lot of Oxygen, to start and to stoke."],
+    "blown to high heaven": [15, "Hard: start with Oxygen and dampen right away."],
+    "sky high prices": [20, "Gasoline and Saltpetre, more Saltpetre to stoke. Needs a Glitter Bomb."],
+    "shit happens": [25, "Can hardly go wrong."],
+    "roast beef": [30, "4 Diesel, then dampen near the end."],
+    "plane and simple": [40, "Start with Diesel and Methane, then some Oxygen."],
+    "hot under the collar": [50, "Burns slowly, but you have time."],
+    "finish line": [60, "A little Kerosene and 1 Saltpetre, stoke with Methane."],
+    "bummed out": [70, "3 Kerosene, stoke with Methane near the end."],
+    "bugging me": [80, "A lot of Oxygen: 2 or 3 to start, more near the end."],
+  };
+  const ASKS = {
+    'insurance claim': 'keep suspicion low: Kerosene, Oxygen or Saltpetre', 'accidental cause': 'keep suspicion low: Kerosene, Oxygen or Saltpetre', 'total destruction': 'burn it to 100%',
+    'minimum damage': 'burn at least the amount shown', 'maximum damage': "don't burn more than the amount shown", 'damage range': 'end between the two amounts', 'plant evidence': 'place the item first',
+    'specific accelerant': 'use only the accelerant shown', 'highly suspicious': 'make it suspicious: Gasoline or Magnesium', 'high visibility': 'make it easy to see: Magnesium or Diesel',
+  };
+  const MATERIALS = [['Kerosene', 'Best starter, low suspicion'], ['Gasoline', 'Cheap, spreads well, risky to stoke, suspicious'], ['Diesel', 'Safe starter, easy to see'], ['Saltpetre', 'Strong in one area, low suspicion'],
+    ['Magnesium', 'Strong, slows the firefighters, suspicious'], ['Thermite', 'For total destruction, risky to stoke'], ['Oxygen', 'Best for stoking big places, lowest suspicion'], ['Methane', 'Spreads the fire, takes suspicion away']];
+  // place and job: the names in a row; asks: the labels of its icons.
+  function arsonTip(place, job, asks) {
+    const at = PLACES[place.toLowerCase()], once = JOBS[job.toLowerCase()];
+    return [
+      once && `${once[1]}${once[0] > 1 ? ` Skill ${once[0]} or more.` : ''}`,
+      ...asks.map(a => ASKS[a.toLowerCase().replace(/ (required|requested)$/, '')]).filter(Boolean).map(t => `${t[0].toUpperCase()}${t.slice(1)}.`),
+      at && `Firefighters after ${at[0] % 60 ? `${at[0]} seconds` : `${at[0] / 60} minute${at[0] === 60 ? '' : 's'}`}${at[1] >= 5 ? ', so be quick' : ''}.`,
+    ].filter(Boolean).join(' ');
+  }
+
   if (typeof document === 'undefined') {
-    module.exports = { readTarget, rateTarget, letterOf, wordsByLength, suggest, matchRows, readProfits, readCracking, money };
+    module.exports = { readTarget, rateTarget, letterOf, wordsByLength, suggest, matchRows, readProfits, readCracking, money, arsonTip };
     return;
   }
 
@@ -319,6 +356,15 @@
     }
     return found ? { note: '', lines: [] } : null;
   }
+  function showArson(list) {
+    const pay = showProfits(list, 'arson');
+    const lines = [...list.querySelectorAll('[class*="scenario___"]')].flatMap(s => {
+      const place = text(s.previousElementSibling), job = text(s), row = s.closest('.crime-option') || s.parentElement.parentElement;
+      const tip = arsonTip(place, job, [...row.querySelectorAll('[role="img"][aria-label]')].map(i => i.getAttribute('aria-label')));
+      return tip ? [[`${place}: ${job}`, tip]] : [];
+    });
+    return lines.length || pay ? { note: '', lines: [...lines, ...MATERIALS] } : null;
+  }
   const ownText = e => [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('').trim().toLowerCase();
 
   const panel = el('section', { id: 'wmcr' });
@@ -330,7 +376,7 @@
     const list = page && page.querySelector('[class*="virtualList___"]');
     if (!list) { panel.remove(); return; }
     const crime = slug(location.hash);
-    const got = crime === 'cracking' ? showCracking(list) : crime === 'pickpocketing' ? showPickpocketing(list) : showProfits(list, crime);
+    const got = crime === 'cracking' ? showCracking(list) : crime === 'pickpocketing' ? showPickpocketing(list) : crime === 'arson' ? showArson(list) : showProfits(list, crime);
     if (!got) { panel.remove(); return; }
     if (panel.nextSibling !== page) page.before(panel);
     const money = profitState || '$ is the average profit per nerve, from Emforus\' sheet.';

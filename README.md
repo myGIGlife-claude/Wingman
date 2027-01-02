@@ -175,6 +175,16 @@ In Torn PDA, add `userscript/wingman.user.js` as a user script. It pre-fills the
 
 `userscript/wingman-race.user.js` (Wingman Race Presets) saves the custom race form and fills it in again with one tap. You start the race yourself.
 
+`userscript/wingman-merits.user.js` (Wingman Merits) lists the honors and medals you are closest to on your awards page, with how much is left for each.
+
+`userscript/wingman-jail.user.js` (Wingman Jail) shows how hard each player in jail is to bust and can put the easiest first. The number is level x (hours left + 3), a formula from players; Torn doesn't show the real odds. You press Bust yourself.
+
+`userscript/wingman-stocks.user.js` (Wingman Stocks) shows which stock benefits are ready, when the next ones come, and which benefit pays itself back soonest for the money you want to spend. It never buys or sells.
+
+`userscript/wingman-oc.user.js` (Wingman OC Roles) shows the lowest success chance each organized crime role asks for, from the public FORGE sheet, next to the chance on Torn's page. You join a role yourself.
+
+In arson, Wingman Crimes says what each job asks for, which materials fit and how long you have until the firefighters come. Wingman Health & Gym shows your own overdose rate; nobody can see the next overdose coming, because every dose is a new roll.
+
 ## Using it
 
 | You see | It means | What you do |
