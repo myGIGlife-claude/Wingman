@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Company
 // @namespace    ocrp.torn
-// @version      1.0.0
+// @version      1.1.0
 // @description  Torn PDA: a Fill button on your company's stock page that splits the free storage so everything lasts the same number of days, and how long each employee has been away. Never orders for you.
 // @match        https://www.torn.com/companies.php*
 // @grant        none
@@ -76,10 +76,31 @@
   }
 
   const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  // Every panel folds: tap its title and only that line stays. The choice is kept. Same code in each script, since each one installs alone.
+  function foldable(box, name, key) {
+    if (!document.getElementById('wm-fold-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'wm-fold-css', textContent: `
+.wm-fold{flex:1!important;width:100%;min-width:max-content;min-height:44px!important;margin:0!important;padding:0!important;font:bold 16px/1.3 Arial,sans-serif!important;justify-content:flex-start!important;text-align:left!important;color:#ffb627!important;background:none!important;border:0!important;box-shadow:none!important;cursor:pointer}
+.wm-fold::before{content:'\\25BE';display:inline-block;width:20px}
+.wm-shut .wm-fold::before{content:'\\25B8'}
+.wm-shut{padding-top:0!important;padding-bottom:0!important}
+.wm-shut>:not(.wm-fold,:has(>.wm-fold)),.wm-shut>*>.wm-fold~*{display:none!important}` }));
+    const title = Object.assign(document.createElement('button'), { type: 'button', className: 'wm-fold', textContent: name });
+    const show = shut => { box.classList.toggle('wm-shut', shut); title.setAttribute('aria-expanded', String(!shut)); };
+    title.onclick = () => {
+      const shut = !box.classList.contains('wm-shut');
+      try { localStorage.setItem(`wmfold:${key}`, shut ? '1' : ''); } catch { /* private mode: folds for now only */ }
+      show(shut);
+    };
+    let shut = false;
+    try { shut = localStorage.getItem(`wmfold:${key}`) === '1'; } catch { /* starts open */ }
+    show(shut);
+    return title;
+  }
   function panel(name, ...kids) {
     const note = el('p');
     note.setAttribute('role', 'status');
-    const box = el('section', { className: 'wmco' }, el('header', {}, el('b', { textContent: name }), ...kids), note);
+    const box = el('section', { className: 'wmco' });
+    box.append(el('header', {}, foldable(box, name, name), ...kids), note);
     box.setAttribute('aria-label', name);
     return { box, say: text => { if (note.textContent !== text) note.textContent = text; } };
   }
@@ -160,7 +181,6 @@
 .wmco{font:14px/1.4 Arial,sans-serif;color:#ede7d3;background:#17160f;box-sizing:border-box;text-align:left;margin:0 0 10px;padding:10px 12px;border-left:4px solid #ffb627;border-radius:4px;clear:both}
 .wmco *{box-sizing:border-box}
 .wmco header{display:flex;align-items:center;gap:8px}
-.wmco header b{flex:1;font-size:16px;color:#ffb627}
 .wmco p{margin:6px 0 0;color:#ede7d3;overflow-wrap:anywhere}
 .wmco p:empty{display:none}
 .wmco button{min-height:44px;padding:0 22px;font:bold 14px Arial,sans-serif;color:#17160f;background:#ffb627;border:0;border-radius:4px;cursor:pointer}

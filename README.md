@@ -185,6 +185,8 @@ In Torn PDA, add `userscript/wingman.user.js` as a user script. It pre-fills the
 
 In arson, Wingman Crimes says what each job asks for, which materials fit and how long you have until the firefighters come. Wingman Health & Gym shows your own overdose rate; nobody can see the next overdose coming, because every dose is a new roll.
 
+Every Wingman panel on a Torn page folds to one line with a tap on its title, and stays that way.
+
 ## Using it
 
 | You see | It means | What you do |

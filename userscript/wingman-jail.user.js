@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Jail
 // @namespace    wingman.torn
-// @version      1.0.0
+// @version      1.1.0
 // @description  Torn PDA: shows how hard each player in jail is to bust, and can put the easiest first. You press Bust yourself.
 // @match        https://www.torn.com/jailview.php*
 // @grant        none
@@ -64,11 +64,32 @@
   /* ---- page ---- */
 
   const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  // Every panel folds: tap its title and only that line stays. The choice is kept. Same code in each script, since each one installs alone.
+  function foldable(box, name, key) {
+    if (!document.getElementById('wm-fold-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'wm-fold-css', textContent: `
+.wm-fold{flex:1!important;width:100%;min-width:max-content;min-height:44px!important;margin:0!important;padding:0!important;font:bold 16px/1.3 Arial,sans-serif!important;justify-content:flex-start!important;text-align:left!important;color:#ffb627!important;background:none!important;border:0!important;box-shadow:none!important;cursor:pointer}
+.wm-fold::before{content:'\\25BE';display:inline-block;width:20px}
+.wm-shut .wm-fold::before{content:'\\25B8'}
+.wm-shut{padding-top:0!important;padding-bottom:0!important}
+.wm-shut>:not(.wm-fold,:has(>.wm-fold)),.wm-shut>*>.wm-fold~*{display:none!important}` }));
+    const title = Object.assign(document.createElement('button'), { type: 'button', className: 'wm-fold', textContent: name });
+    const show = shut => { box.classList.toggle('wm-shut', shut); title.setAttribute('aria-expanded', String(!shut)); };
+    title.onclick = () => {
+      const shut = !box.classList.contains('wm-shut');
+      try { localStorage.setItem(`wmfold:${key}`, shut ? '1' : ''); } catch { /* private mode: folds for now only */ }
+      show(shut);
+    };
+    let shut = false;
+    try { shut = localStorage.getItem(`wmfold:${key}`) === '1'; } catch { /* starts open */ }
+    show(shut);
+    return title;
+  }
   const WORDS = { easy: 'one of the easiest here', fair: 'in the middle', hard: 'one of the hardest here' };
   let sort = load('sort', true), mine = '';
   const note = el('p'), about = el('p', { textContent: 'Lower is easier. Many busts in a short time make each one harder.' });
   const toggle = el('button', { type: 'button', textContent: 'Easiest first', onclick: () => { sort = !sort; save('sort', sort); draw(); } });
-  const box = el('section', { className: 'wmja' }, el('header', {}, el('b', { textContent: 'Bust difficulty' }), toggle), note, about);
+  const box = el('section', { className: 'wmja' });
+  box.append(el('header', {}, foldable(box, 'Bust difficulty', 'jail'), toggle), note, about);
   box.setAttribute('aria-label', 'Bust difficulty');
   const set = (e, name, value) => { if (value == null) e.removeAttribute(name); else if (e.getAttribute(name) !== String(value)) e.setAttribute(name, value); };
 

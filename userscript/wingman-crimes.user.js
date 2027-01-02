@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Crimes
 // @namespace    ocrp.torn
-// @version      1.1.0
+// @version      1.2.0
 // @description  Torn PDA helper for the crimes page: shows which pickpocket targets fit your skill, suggests the next letter when cracking, helps with arson jobs, and shows the profit per nerve.
 // @match        https://www.torn.com/page.php?sid=crimes*
 // @match        https://www.torn.com/loader.php?sid=crimes*
@@ -367,9 +367,29 @@
   }
   const ownText = e => [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('').trim().toLowerCase();
 
+  // Every panel folds: tap its title and only that line stays. The choice is kept. Same code in each script, since each one installs alone.
+  function foldable(box, name, key) {
+    if (!document.getElementById('wm-fold-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'wm-fold-css', textContent: `
+.wm-fold{flex:1!important;width:100%;min-width:max-content;min-height:44px!important;margin:0!important;padding:0!important;font:bold 16px/1.3 Arial,sans-serif!important;justify-content:flex-start!important;text-align:left!important;color:#ffb627!important;background:none!important;border:0!important;box-shadow:none!important;cursor:pointer}
+.wm-fold::before{content:'\\25BE';display:inline-block;width:20px}
+.wm-shut .wm-fold::before{content:'\\25B8'}
+.wm-shut{padding-top:0!important;padding-bottom:0!important}
+.wm-shut>:not(.wm-fold,:has(>.wm-fold)),.wm-shut>*>.wm-fold~*{display:none!important}` }));
+    const title = Object.assign(document.createElement('button'), { type: 'button', className: 'wm-fold', textContent: name });
+    const show = shut => { box.classList.toggle('wm-shut', shut); title.setAttribute('aria-expanded', String(!shut)); };
+    title.onclick = () => {
+      const shut = !box.classList.contains('wm-shut');
+      try { localStorage.setItem(`wmfold:${key}`, shut ? '1' : ''); } catch { /* private mode: folds for now only */ }
+      show(shut);
+    };
+    let shut = false;
+    try { shut = localStorage.getItem(`wmfold:${key}`) === '1'; } catch { /* starts open */ }
+    show(shut);
+    return title;
+  }
   const panel = el('section', { id: 'wmcr' });
   panel.setAttribute('aria-label', 'Wingman Crimes');
-  let drawn = '';
+  let drawn = '', title;
 
   function draw() {
     const page = document.querySelector('[class*="currentCrime___"]');
@@ -383,7 +403,7 @@
     const now = JSON.stringify([got, money]);
     if (now === drawn) return;
     drawn = now;
-    panel.replaceChildren(el('b', { textContent: 'Wingman Crimes' }), ...[got.note, money].filter(Boolean).map(t => el('p', { textContent: t })),
+    panel.replaceChildren(title ||= foldable(panel, 'Wingman Crimes', 'crimes'), ...[got.note, money].filter(Boolean).map(t => el('p', { textContent: t })),
       ...(got.lines.length ? [el('ul', {}, ...got.lines.map(([who, what]) => el('li', {}, el('b', { textContent: who }), ` ${what}`)))] : []));
   }
 
@@ -396,7 +416,6 @@
   function start() {
     document.head.append(el('style', { textContent: `
 #wmcr{margin:8px 0;padding:10px 12px;font:14px/1.4 Arial,sans-serif;color:#ede7d3;background:#17160f;border-left:4px solid #ffb627;border-radius:4px}
-#wmcr>b{color:#ffb627}
 #wmcr p{margin:4px 0 0;color:#b5ae98}
 #wmcr ul{margin:8px 0 0;padding:0;list-style:none;max-height:180px;overflow:auto}
 #wmcr li{padding:6px 0;border-top:1px solid #2d2b22}

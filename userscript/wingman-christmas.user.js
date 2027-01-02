@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Wingman Christmas Town
 // @namespace    ocrp.torn
-// @version      1.1.0
+// @version      1.2.0
 // @description  Christmas Town helper for Torn PDA: step-by-step snow globe guides that follow you, chest codes, mini map that remembers chests, gifts and chests nearby with directions, mini-game helpers, daily tracker and what your finds are worth.
 // @match        https://www.torn.com/christmas_town.php*
 // @grant        none
@@ -1231,6 +1231,26 @@
     render();
   }, true);
 
+  // Every panel folds: tap its title and only that line stays. The choice is kept. Same code in each script, since each one installs alone.
+  function foldable(box, name, key) {
+    if (!document.getElementById('wm-fold-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'wm-fold-css', textContent: `
+.wm-fold{flex:1!important;width:100%;min-width:max-content;min-height:44px!important;margin:0!important;padding:0!important;font:bold 16px/1.3 Arial,sans-serif!important;justify-content:flex-start!important;text-align:left!important;color:#ffb627!important;background:none!important;border:0!important;box-shadow:none!important;cursor:pointer}
+.wm-fold::before{content:'\\25BE';display:inline-block;width:20px}
+.wm-shut .wm-fold::before{content:'\\25B8'}
+.wm-shut{padding-top:0!important;padding-bottom:0!important}
+.wm-shut>:not(.wm-fold,:has(>.wm-fold)),.wm-shut>*>.wm-fold~*{display:none!important}` }));
+    const title = Object.assign(document.createElement('button'), { type: 'button', className: 'wm-fold', textContent: name });
+    const show = shut => { box.classList.toggle('wm-shut', shut); title.setAttribute('aria-expanded', String(!shut)); };
+    title.onclick = () => {
+      const shut = !box.classList.contains('wm-shut');
+      try { localStorage.setItem(`wmfold:${key}`, shut ? '1' : ''); } catch { /* private mode: folds for now only */ }
+      show(shut);
+    };
+    let shut = false;
+    try { shut = localStorage.getItem(`wmfold:${key}`) === '1'; } catch { /* starts open */ }
+    show(shut);
+    return title;
+  }
   const style = el('style');
   style.textContent = `
 #wmct,#wmct-dialog{box-sizing:border-box;font:14px/1.4 Arial,sans-serif;color:#ede7d3;background:#17160f;border:1px solid #2d2b22;border-radius:6px}
@@ -1316,6 +1336,7 @@
 
   function start() {
     document.head.append(style, look);
+    bar.firstChild.before(foldable(bar, 'Christmas Town', 'christmas'));
     document.body.append(dialog);
     apply();
     window.addEventListener('pagehide', keepNow);
