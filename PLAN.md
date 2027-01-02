@@ -4,6 +4,8 @@ Last updated: 2027-01-01 21:35 UTC
 Wingman (Torn OC run helper): Cloudflare Worker (tick every minute) + Android widget/FCM app + PDA userscript v1.1. Spec: `uploads/wingman-build-spec.md`. Hard rule: API-only, never automate game actions.
 
 ## Current task
+v1.44 (code 73), branch `batch-1.44` (Jonathan 2027-01-02: bigger batches, targets first): targets screen (ready + in hospital, attack and profile links, filters in settings), alerts inbox (last 50, on the phone), Wingman Item Lock and Wingman Race Presets scripts, the day next to far-off times. The hospital list needs a Worker deploy (Jonathan's OK); without it that tab stays hidden. To confirm on the real pages: item market add listing, custom race form. Left of script group 5: OC role minimums.
+
 v1.43 (code 72), published 2027-01-01, PR 20: Jonathan found "then fly within 77:11" unclear; with time for two or more trips the Now screen and the bar say how many whole round trips fit before the OC (flights + his stay, back to back) next to the time to the OC; the last trip counts down to when to leave.
 
 v1.42 (code 71), published 2027-01-01, PR 19: settings, account, scripts and the widget builders in the approved look (shared pieces in `Ui.kt`: `text`, `title`, `button`, `box`, `page`, switch `Pill`; flat rows `row_line.xml`). Next: alerts inbox and a targets screen from `design/preview/` (both new, need their own data), then script group 5.

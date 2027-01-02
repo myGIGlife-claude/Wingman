@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickTargets, compact, type Target } from './targets.ts';
+import { pickTargets, inHospital, targetsView, compact, type Target } from './targets.ts';
 
 const now = 10_000;
 const t = (id: number, o: Partial<Target> = {}): Target => ({ id, name: 'p' + id, level: 30, state: 'Okay', until: null, lastAction: now - 7200, ...o });
@@ -21,6 +21,13 @@ test('players in hospital are left out', () => {
   const list = [t(1, { state: 'Hospital', until: now + 900 }), t(2, { state: 'Hospital', until: now - 5 }), t(3)];
   const r = pickTargets(list, opt);
   assert.deepEqual(r.matches.map(x => x.id), [3]); assert.equal(r.total, 1);
+});
+test('the hospital list has only matching players still inside, first out on top, and only when asked for', () => {
+  const list = [t(1, { state: 'Hospital', until: now + 900 }), t(2, { state: 'Hospital', until: now - 5 }), t(3), t(4, { state: 'Hospital', until: now + 60 }), t(5, { state: 'Hospital', until: now + 60, level: 99 }), t(6, { state: 'Hospital', until: now + 60, lastAction: now - 5 })];
+  assert.deepEqual(inHospital(list, opt).map(x => x.id), [4, 1]);
+  const cfg = { targetMaxLevelAbove: 0, targetMinOfflineMin: 60 }, st = { targets: { list } };
+  assert.equal(targetsView(cfg, st, 40, now, '')!.hosp, undefined);
+  assert.deepEqual(targetsView(cfg, st, 40, now, '', true)!.hosp!.map(x => x.id), [4, 1]);
 });
 test('limit applies after sorting, most recently active first, total counts all matches', () => {
   const list = [t(1, { lastAction: now - 9000 }), t(2, { lastAction: now - 8000 }), t(3, { lastAction: now - 7000 })];

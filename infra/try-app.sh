@@ -56,6 +56,10 @@ now fly 0 '{"phase":"home","next":"fly","flyOkUntil":4470,"ocReadyAt":36000}'; s
 adb shell dumpsys activity recents | tr -d '\r' | grep -E "Recent #.*:com\.wingman\.app\}" && fail "opening the app leaves an empty card in the recent apps"
 adb shell input swipe 400 1500 400 300; sleep 1; shot now-bottom
 now trips 0 '{"phase":"home","next":"gym","flyOkUntil":277900,"ocReadyAt":304680}'; see "10 round trips to Japan fit before your OC. It starts in"; tap "Open the gym"; sleep 6; shot now-trips-strip
+now lists 0 '{"phase":"home","next":"gym","flyOkUntil":277900,"ocReadyAt":304680}'; adb shell input swipe 400 1500 400 300; sleep 1; shot now-places
+tap Targets; see "Attack Sample_Player_5"; shot targets; tap "In hospital"; see "Out in"; shot targets-hospital
+tap Filters; see "Check and save key"; sleep 1; shot targets-filters; adb shell input keyevent BACK; sleep 1; adb shell input keyevent BACK; sleep 1
+tap Alerts; see "Energy is full"; shot inbox; tap "Clear all"; see "Clear all 3 alerts?"; tap Clear; see "All caught up"; adb shell input keyevent BACK; sleep 1
 now buy 0 '{"phase":"abroad","leaveBy":2290,"buyMax":29}'; see "Buy 29 Counterfeit Manga"; see "I bought it"
 now stay 0 '{"phase":"abroad","landedAt":-3600,"leaveBy":30000,"ocReadyAt":40000,"buyMax":29}'; see "You can stay in Japan for"
 now leave 0 '{"phase":"abroad","leaveBy":250,"buyMax":29}'; see "Fly home now"

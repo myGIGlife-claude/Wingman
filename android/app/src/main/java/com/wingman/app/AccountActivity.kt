@@ -99,7 +99,7 @@ class AccountActivity : Activity() {
 
     // Nothing of the account stays on this phone. Without its address the server drops the phone at the next push.
     private fun signOut() {
-        for (k in listOf("secret", "token", "model", "model_at", "targets", "targets_hash")) Prefs.put(this, k, "")
+        for (k in listOf("secret", "token", "model", "model_at", "targets", "targets_hash", "inbox")) Prefs.put(this, k, "")
         TornKey.save(this, ""); TornKey.save(this, "", TornKey.FF)
         FirebaseMessaging.getInstance().deleteToken(); WingmanWidget.updateAll(this)
     }

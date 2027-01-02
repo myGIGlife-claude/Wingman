@@ -220,5 +220,5 @@ export async function currentModel({ uid, key, ffKey }: Ctx, fresh = false): Pro
   const p = plan(user, oc, cfg, st, user.timestamp);
   const hk = cfg.item ? `${p.phase === 'abroad' ? p.here.id : cfg.dest}:${cfg.item.toLowerCase()}` : null;
   return widgetModel(p, cfg, !!st.bought, user, hk ? estimate(hist[hk], user.timestamp) : undefined, p.phase === 'traveling' ? (p.outbound ? 'Torn' : st.lastPlace ?? null) : null,
-    targetsView(cfg, st, user.level ?? 0, user.timestamp, ffKey), { ...st.extra, chain: st.chain ? { ...st.chain, last: st.chainRep?.id ? st.chainRep : null } : null, npc: (await sharedLoot(user.timestamp)), more: st.moreView });
+    targetsView(cfg, st, user.level ?? 0, user.timestamp, ffKey, true), { ...st.extra, chain: st.chain ? { ...st.chain, last: st.chainRep?.id ? st.chainRep : null } : null, npc: (await sharedLoot(user.timestamp)), more: st.moreView });
 }

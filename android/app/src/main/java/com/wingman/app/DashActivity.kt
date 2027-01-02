@@ -112,7 +112,7 @@ open class DashActivity : Activity() {
             for (i in 0 until 4) {
                 val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
                 line.addView(field("Name", names[i]) { names[i] = it }, LinearLayout.LayoutParams(0, -2, 1f))
-                line.addView(field("/path.php", paths[i]) { paths[i] = it }, LinearLayout.LayoutParams(0, -2, 2f))
+                line.addView(field("/path.php", paths[i]) { paths[i] = it }, LinearLayout.LayoutParams(0, -2, 2f).apply { marginStart = dp(8) })
                 col.addView(line)
             }
         }

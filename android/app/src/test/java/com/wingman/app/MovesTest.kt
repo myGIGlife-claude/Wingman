@@ -81,6 +81,30 @@ class MovesTest {
         assertEquals(lock, at(lock - trip + 1, "fly").until); assertEquals(0, Moves.trips(lock, 9450, stay, lock + 1)); assertEquals(0, Moves.trips(lock, 0, stay, now))
     }
 
+    @Test fun aFarTimeNamesItsDay() {
+        val old = java.util.TimeZone.getDefault(); java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"))
+        try {
+            val noon = 1798891200L // Saturday, January 2, 2027, 12:00 UTC
+            assertNull(Tiles.dayOf(noon + 11 * 3600, noon)); assertNull(Tiles.dayOf(noon - 11 * 3600, noon))
+            assertNull(Tiles.dayOf(noon + 9 * 3600 + 7 * 3600, noon + 9 * 3600)) // 4 AM seen at 9 PM: the clock alone is clear
+            assertEquals("Tue", Tiles.dayOf(noon + 3 * 86400, noon)); assertEquals("Jan 9", Tiles.dayOf(noon + 7 * 86400, noon))
+            assertTrue(Moves.now(home("next" to "fly", "ocReadyAt" to noon + 3 * 86400), noon).why.contains("Your OC starts Tue at 12:00 PM."))
+        } finally { java.util.TimeZone.setDefault(old) }
+    }
+
+    @Test fun theAttackListIsReadAndHospitalEndsOnTime() {
+        val json = """{"matches":[{"id":1,"name":"Ann","level":9,"until":null,"lastAction":${now - 7200},"ff":1.5,"bs":"2.1m"}],"hosp":[{"id":2,"name":"Bo","level":8,"until":${now + 60},"lastAction":${now - 7200},"ff":null}]}"""
+        assertEquals(listOf(Foe(1, "Ann", "Level 9, stats ~2.1m, offline 2h 00m", 1.5, null)), Foes.read(json, false, now))
+        assertEquals(now + 60, Foes.read(json, true, now)!![0].outAt); assertNull(Foes.read(json, true, now + 60)!![0].outAt)
+        assertNull(Foes.read("""{"matches":[]}""", true, now)); assertNull(Foes.read("", false, now))
+    }
+
+    @Test fun theInboxKeepsTheNewestFifty() {
+        var s = ""; for (i in 1..52L) s = Inbox.added(s, Inbox.Note("a$i", "", i))
+        val l = Inbox.read(s); assertEquals(50, l.size); assertEquals("a52", l[0].text); assertEquals("a3", l.last().text)
+        assertTrue(Inbox.read("").isEmpty()); assertTrue(Inbox.read("broken").isEmpty())
+    }
+
     @Test fun countdownFormat() {
         assertEquals("1:04:09", Moves.countdown(3849)); assertEquals("4:09", Moves.countdown(249)); assertEquals("0:00", Moves.countdown(-5))
     }

@@ -171,6 +171,10 @@ In Torn PDA, add `userscript/wingman.user.js` as a user script. It pre-fills the
 
 `userscript/wingman-city.user.js` (Wingman City Items) highlights the items lying on your city map and shows how many there are and what they are worth together. **Show list** names each one with its market value. You pick them up yourself.
 
+`userscript/wingman-lock.user.js` (Wingman Item Lock) puts a lock on every item you can add to the item market or your bazaar. A locked item can't get an amount or a price there until you unlock it. All copies of an item share one lock.
+
+`userscript/wingman-race.user.js` (Wingman Race Presets) saves the custom race form and fills it in again with one tap. You start the race yourself.
+
 ## Using it
 
 | You see | It means | What you do |

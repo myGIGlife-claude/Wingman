@@ -112,7 +112,9 @@ class MainActivity : Activity() {
     }
 
     // A row with a title and a one-line summary; its settings open below it on tap.
-    private fun section(parent: LinearLayout, title: String, summary: () -> String, open: Boolean, build: LinearLayout.() -> Unit) {
+    private var wanted: View? = null // the section another screen asked for
+    private fun section(parent: LinearLayout, title: String, summary: () -> String, start: Boolean, build: LinearLayout.() -> Unit) {
+        val asked = intent.getStringExtra("section") == title; val open = start || asked
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundResource(R.drawable.row_line) }
         val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(64); setPadding(0, dp(10), 0, dp(10)) }
         val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -126,6 +128,7 @@ class MainActivity : Activity() {
         body.build()
         head.setOnClickListener { val o = body.visibility != View.VISIBLE; body.visibility = if (o) View.VISIBLE else View.GONE; chev.setImageResource(if (o) R.drawable.ic_arrow_up else R.drawable.ic_arrow_down) }
         card.addView(head); card.addView(body); parent.addView(card)
+        if (asked) wanted = card
     }
 
     override fun onCreate(b: Bundle?) {
@@ -224,7 +227,8 @@ class MainActivity : Activity() {
 
         Ui.linkLabels(col)
 
-        Ui.page(this, col)
+        val scroll = Ui.page(this, col)
+        wanted?.let { w -> scroll.post { scroll.scrollTo(0, w.top) } }
         Prefs.get(this, "crash").takeIf { it.isNotEmpty() }?.let { status.text = "Last crash:\n$it"; Prefs.put(this, "crash", "") }
         wasSignedIn = hasUrl
         if (hasUrl) { load(); checkUpdate() }

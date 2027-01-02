@@ -23,7 +23,7 @@ object Moves {
 
     fun now(f: JSONObject, now: Long, stay: Long = Model.staySecs): Move {
         val oc = f.l("ocReadyAt"); val item = f.s("item"); val target = f.s("target") ?: "your destination"
-        val ocLine = oc?.takeIf { it > now }?.let { "Your OC starts at ${Tiles.clock(it)}." }.orEmpty()
+        val ocLine = oc?.takeIf { it > now }?.let { "Your OC starts ${Tiles.dayOf(it, now)?.let { d -> "$d " }.orEmpty()}at ${Tiles.clock(it)}." }.orEmpty()
         val stock = f.optJSONObject("stock")
         val shelf = if (item == null) "" else if (stock == null) "No stock report for $item right now."
             else "$item: ${if (stock.optInt("qty") == 0) "sold out" else "%,d in stock".format(java.util.Locale.US, stock.optInt("qty"))}${stock.l("seen")?.let { ", seen ${Tiles.dur(maxOf(0, now - it))} ago" }.orEmpty()}."
@@ -47,7 +47,7 @@ object Moves {
                 val end = if (mine) stayEnd else by
                 val label = if (mine) "You can stay in $where for" else if (by == null) "" else "To make your OC, fly home within"
                 val short = if (mine) "Time left in $where" else if (by == null) "" else "Fly home for your OC in"
-                val ocCheck = if (by == null) "" else if (mine) "For your OC, leave by ${Tiles.clock(by)}." else if (stayEnd != null) "Your OC comes before your ${Model.stayWords(stay)} here would end." else ""
+                val ocCheck = if (by == null) "" else if (mine) "For your OC, leave by ${Tiles.dayOf(by, now)?.let { d -> "$d " }.orEmpty()}${Tiles.clock(by)}." else if (stayEnd != null) "Your OC comes before your ${Model.stayWords(stay)} here would end." else ""
                 if (bought) return Move("Fly home", and(flight, ocCheck.ifEmpty { ocLine }), short.ifEmpty { "Fly home" }, label = label, until = end, word = if (end == null) "GO" else "", button = "Open travel page", url = TRAVEL, icon = R.drawable.i_fly_ink)
                 val m = Move("", and(shelf, ocCheck), short.ifEmpty { "In $where" }, label = label, until = end, button = "Open the shop", url = SHOP, icon = R.drawable.i_cart_ink, askBought = true)
                 return when {
